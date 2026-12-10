@@ -271,7 +271,13 @@ kbd {
   user-select: none; -webkit-user-select: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
   isolation: isolate; perspective: 1400px;
 }
-@media (max-width: 640px), (max-height: 560px) {
+/* Short windows: use the full height but keep the 9:16 story shape. */
+@media (max-height: 560px) {
+  .stage { --sh: 100dvh; border-radius: 0; }
+  .kbd-hint { display: none; }
+}
+/* Phones held upright: go edge to edge. */
+@media (max-width: 640px) and (max-aspect-ratio: 3/4) {
   .stage { --sh: 100dvh; width: 100vw; height: 100dvh; border-radius: 0; box-shadow: none; }
   .kbd-hint { display: none; }
 }
@@ -549,12 +555,25 @@ kbd {
 .lang .v { font-family: var(--mono); font-size: 2.9cqw; opacity: 0.8; }
 
 /* Trading cards */
-.deck { position: relative; height: 98cqw; margin-top: 4cqw; perspective: 1200px; }
+.deck { position: relative; height: 90cqw; margin-top: 3cqw; perspective: 1200px; touch-action: none; }
 .tcard {
-  position: absolute; left: 50%; top: 0; width: 60cqw; height: 88cqw; margin-left: -30cqw; border-radius: 4.5cqw; padding: 3cqw; color: var(--ink);
+  position: absolute; left: 50%; top: 0; width: 57cqw; height: 84cqw; margin-left: -28.5cqw; border-radius: 4.5cqw; padding: 3cqw; color: var(--ink);
   background: var(--c); box-shadow: 0 4cqw 8cqw -2cqw rgba(0, 0, 0, 0.55); transform-style: preserve-3d;
-  transform: translateX(var(--x)) rotate(var(--rot)) translateZ(var(--z)); animation: deal 1.1s var(--ease-back) both paused; animation-delay: calc(var(--d) * 1ms);
+  transform: translateX(var(--x)) rotate(var(--rot)) translateZ(var(--z)) rotateY(var(--ty, 0deg)) rotateX(var(--tx, 0deg));
+  animation: deal 1.1s var(--ease-back) both paused; animation-delay: calc(var(--d) * 1ms);
 }
+.tcard.dealt { animation: none; cursor: pointer; transition: transform 0.65s cubic-bezier(0.2, 0.9, 0.25, 1.12), filter 0.45s ease; }
+.tcard.dealt.tilting { transition-duration: 0.18s, 0.45s; }
+.tcard.dealt:not(.front) { filter: brightness(0.8) saturate(0.85); }
+.deck-nav { position: relative; z-index: 3; display: flex; align-items: center; justify-content: center; gap: 4cqw; margin: 1cqw 0 3cqw; }
+.deck-btn { width: 9cqw; height: 9cqw; border-radius: 50%; display: grid; place-items: center; padding: 0; color: var(--fg); background: color-mix(in srgb, var(--fg) 14%, var(--bg)); border: 0.3cqw solid color-mix(in srgb, var(--fg) 28%, var(--bg)); cursor: pointer; transition: background 0.2s, transform 0.2s var(--ease-back); }
+.deck-btn svg { width: 4.6cqw; height: 4.6cqw; }
+.deck-btn:hover { background: color-mix(in srgb, var(--fg) 24%, var(--bg)); }
+.deck-btn:active { transform: scale(0.9); }
+.deck-dots { display: flex; gap: 1.8cqw; }
+.deck-dot { width: 2.4cqw; height: 2.4cqw; padding: 0; border: 0; border-radius: 99px; background: rgba(255, 248, 236, 0.35); cursor: pointer; transition: width 0.35s var(--ease-back), background 0.3s; }
+.deck-dot.on { width: 7cqw; background: var(--ac2); }
+.deck-btn:focus-visible, .deck-dot:focus-visible { outline: 0.5cqw solid var(--ac2); outline-offset: 0.6cqw; }
 .slide.on .tcard { animation-play-state: running; }
 @keyframes deal { from { transform: translateY(120cqh) rotate(40deg); } }
 .tcard-in { position: relative; height: 100%; border-radius: 3cqw; padding: 3.4cqw; background: var(--cream); display: flex; flex-direction: column; overflow: hidden; border: 0.5cqw solid var(--ink); }
@@ -609,9 +628,15 @@ kbd {
 .sticker span { display: block; font-size: 3.1cqw; font-weight: 700; margin-top: 1cqw; }
 
 /* Prompt age */
-.age-num { display: flex; justify-content: center; font-size: 52cqw; font-weight: 800; letter-spacing: -0.08em; line-height: 0.82; font-variation-settings: 'wdth' 75; margin: 3cqw 0 0; height: 0.82em; overflow: hidden; }
-.age-num .reel { display: flex; flex-direction: column; }
-.age-num .reel span { height: 0.82em; display: block; }
+/* The box only hides the digits rolling past above and below. Side padding leaves room for each
+   digit's full width, and the digits overlap with a negative margin, not letter-spacing, so no
+   edge gets cut. */
+.age-num { display: flex; justify-content: center; align-items: flex-start; font-size: 52cqw; font-weight: 800; line-height: 0.88; font-variation-settings: 'wdth' 75; margin: 3cqw 0 0; padding: 0 0.15em; height: 0.88em; overflow: hidden; }
+/* flex: none keeps each reel as tall as all its digits, so the roll lands on the right one */
+.age-num .reel { display: flex; flex-direction: column; flex: none; }
+.age-num .reel + .reel { margin-left: -0.07em; }
+.age-num .reel span { height: 0.88em; display: block; }
+.age-label { font-size: 6.6cqw; max-width: 100%; overflow-wrap: anywhere; text-wrap: balance; margin-top: 1cqw; }
 .reasons { display: grid; gap: 2.4cqw; margin-top: 7cqw; text-align: left; }
 .reasons div { display: flex; gap: 3cqw; padding: 3.2cqw 3.6cqw; border-radius: 4cqw; background: color-mix(in srgb, var(--fg) 9%, transparent); font-size: 3.7cqw; line-height: 1.3; }
 .reasons div::before { content: '✦'; color: var(--ac); }

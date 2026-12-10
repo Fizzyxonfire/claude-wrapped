@@ -453,26 +453,37 @@ export function buildSlides(s, opts = {}) {
   }
 
   // 15 ─ Trading cards (top projects or chats) ──────────────────────────────
+  // A little deck you can flip through: tap a card, swipe, scroll, or use the
+  // arrows and dots. Left alone, it deals through #2 and #3 by itself.
   {
     const fromCode = code && s.projects.length;
     const items = fromCode ? s.projects.slice(0, 3) : s.chats.slice(0, 3);
     if (items.length) {
+      const n = items.length;
       const gname = (id) => s.genres.find((g) => g.id === id)?.name || 'Experimental Noise';
       const dur = (m) => (m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`);
-      const layout = [
-        { x: '0cqw', rot: '0deg', z: '60px', d: 900 },
-        { x: '20cqw', rot: '9deg', z: '0px', d: 600 },
-        { x: '-20cqw', rot: '-9deg', z: '-20px', d: 300 },
-      ];
-      const order = [2, 1, 0].filter((i) => items[i]);
+      const mon = (d) => new Date(d).toLocaleDateString('en-US', { month: 'short' });
+      const span = (p) => (mon(p.first) === mon(p.last) ? `all in ${mon(p.first)}` : `${mon(p.first)} to ${mon(p.last)}`);
+      // Slot 0 is the front of the deck, 1 peeks out on the right, 2 on the left.
+      const SLOTS = [{ x: 0, rot: 0, z: 60 }, { x: 20, rot: 9, z: 0 }, { x: -20, rot: -9, z: -20 }];
+      const DEAL = [900, 600, 300];
+      const captions = items.map((p, i) => {
+        const name = `<b>${esc(trunc(fromCode ? p.name : p.title, 40))}</b>`;
+        if (fromCode) {
+          const lead = ['was your most-played project', 'took silver', 'rounds out the podium'][i];
+          return `${name} ${lead}: ${plural(p.sessions, 'session')}, ${span(p)}.`;
+        }
+        const lead = ['was your longest conversation', 'came second', 'takes bronze'][i];
+        return `${name} ${lead}: ${plural(p.messages, 'message')} deep.`;
+      });
       const card = (p, i) => {
-        const L = layout[i];
+        const L = SLOTS[i];
         const title = fromCode ? p.name : p.title;
         const color = GENRE_COLORS[p.genre] || C.coral;
         const stats = fromCode
           ? [['Prompts', fmt(p.prompts)], ['Time together', dur(p.activeMinutes)], ['Lines shipped', fmt(p.linesAdded)], ['Special move', p.topTool || '—']]
           : [['Messages', fmt(p.messages)], ['Time together', dur(p.activeMinutes)], ['Started', new Date(p.first).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })]];
-        return `<div class="tcard" style="--x:${L.x};--rot:${L.rot};--z:${L.z};--d:${L.d};--c:${color};z-index:${3 - i}">
+        return `<div class="tcard${i ? '' : ' front'}" data-i="${i}" style="--x:${L.x}cqw;--rot:${L.rot}deg;--z:${L.z}px;--d:${DEAL[i]};--c:${color};z-index:${3 - i}">
           <div class="tcard-in">
             <div class="tcard-top"><span>#${i + 1} ${fromCode ? 'Project' : 'Chat'}</span><span>${'★'.repeat(3 - i)}${'☆'.repeat(i)}</span></div>
             <div class="tcard-art"><span class="glyph">${esc(title.replace(/[^\p{L}\p{N}]/gu, '').slice(0, 2).toUpperCase() || '✦')}</span>${i === 0 ? '<span class="holo"></span>' : ''}</div>
@@ -483,32 +494,138 @@ export function buildSlides(s, opts = {}) {
           ${i === 0 ? '<span class="holo"></span>' : ''}
         </div>`;
       };
-      const p0 = items[0];
+      const order = [2, 1, 0].filter((i) => items[i]);
       add({
-        id: 'cards', duration: 10000, transition: 'zoom',
+        id: 'cards', duration: n > 2 ? 12000 : 10000, transition: 'zoom',
         theme: theme(C.plum, C.cream, C.pink, C.butter, { amb: '#9b3bff' }),
         html: () => `
           <div class="slide-bg">${sparkles(8, 33)}</div>
           <div class="slide-body">
             <p class="kicker rv" style="--d:100">${fromCode ? 'Top projects' : 'Top conversations'}</p>
             <h2 class="h-lg">${lines(['Your all-star', 'trading cards.'], 150)}</h2>
-            <div class="deck">${order.map((i) => card(items[i], i)).join('')}</div>
-            <p class="small rv" style="--d:1800;margin-top:0">${fromCode
-              ? `<b>${esc(p0.name)}</b> was your most-played project: ${plural(p0.sessions, 'session')}, ${new Date(p0.first).toLocaleDateString('en-US', { month: 'short' })} to ${new Date(p0.last).toLocaleDateString('en-US', { month: 'short' })}.`
-              : `<b>${esc(trunc(p0.title, 40))}</b> was your longest conversation: ${plural(p0.messages, 'message')} deep.`}</p>
+            <div class="deck" data-interactive aria-label="Your top ${n}">${order.map((i) => card(items[i], i)).join('')}</div>
+            ${n > 1 ? `<div class="deck-nav rv" style="--d:1500" data-interactive>
+              <button class="deck-btn" type="button" data-step="-1" aria-label="Previous card"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+              <div class="deck-dots">${items.map((_, i) => `<button class="deck-dot${i ? '' : ' on'}" type="button" data-go="${i}" aria-label="Show #${i + 1}"></button>`).join('')}</div>
+              <button class="deck-btn" type="button" data-step="1" aria-label="Next card"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            </div>` : ''}
+            <p class="small deck-cap rv" style="--d:1800;margin-top:0" aria-live="polite">${captions[0]}</p>
           </div>`,
-        enter: (el) => {
-          const c = el.querySelector('.tcard[style*="--x:0cqw"]');
+        enter: (el, api) => {
           const stage = el.closest('.stage');
-          if (!c || !stage) return;
+          const deck = el.querySelector('.deck');
+          const cards = [...el.querySelectorAll('.tcard')];
+          const dots = [...el.querySelectorAll('.deck-dot')];
+          const cap = el.querySelector('.deck-cap');
+          const front = () => cards.find((c) => c.classList.contains('front'));
+          let cur = 0;
+          let touched = false;
+
+          // After the deal-in animation, cards glide between slots with transitions.
+          const dealt = (c) => c.classList.add('dealt');
+          cards.forEach((c) => c.addEventListener('animationend', (e) => e.animationName === 'deal' && dealt(c)));
+          const dealFallback = setTimeout(() => cards.forEach(dealt), 2400);
+
+          const place = () => {
+            cards.forEach((c) => {
+              const slot = (Number(c.dataset.i) - cur + n) % n;
+              const L = SLOTS[slot];
+              c.style.setProperty('--x', `${L.x}cqw`);
+              c.style.setProperty('--rot', `${L.rot}deg`);
+              c.style.setProperty('--z', `${L.z}px`);
+              c.style.removeProperty('--tx');
+              c.style.removeProperty('--ty');
+              c.classList.remove('tilting');
+              c.classList.toggle('front', slot === 0);
+              c.style.zIndex = 3 - slot;
+            });
+            dots.forEach((d, i) => d.classList.toggle('on', i === cur));
+            if (cap) {
+              cap.innerHTML = captions[cur];
+              cap.animate([{ opacity: 0, transform: 'translateY(1.5cqw)' }, { opacity: 1, transform: 'none' }], { duration: 420, easing: 'ease-out' });
+            }
+          };
+          const show = (i, byUser) => {
+            const next = (i + n) % n;
+            if (byUser && !touched) touched = true;
+            // Give people time to look once they start flipping.
+            if (byUser) api.setDuration(9000);
+            if (next === cur) return;
+            cur = next;
+            place();
+            api.audio?.sfx('pop');
+          };
+
+          // Auto-deal #2 and #3 for anyone just watching (respects pause).
+          const plan = n > 2 ? [[3400, 1], [6200, 2], [9000, 0]] : n > 1 ? [[3600, 1], [7000, 0]] : [];
+          let t = 0;
+          const tick = setInterval(() => {
+            if (touched || api.paused?.()) return;
+            t += 200;
+            while (plan.length && t >= plan[0][0]) show(plan.shift()[1], false);
+          }, 200);
+
+          // Tap a card (front card = next one), or swipe sideways.
+          let start = null;
+          deck.addEventListener('pointerdown', (e) => { start = { x: e.clientX, y: e.clientY }; });
+          deck.addEventListener('pointercancel', () => { start = null; });
+          deck.addEventListener('pointerup', (e) => {
+            if (!start || n < 2) return;
+            const dx = e.clientX - start.x;
+            const dy = e.clientY - start.y;
+            start = null;
+            if (Math.abs(dx) > 35 && Math.abs(dx) > Math.abs(dy)) return show(cur + (dx < 0 ? 1 : -1), true);
+            const c = e.target.closest('.tcard');
+            if (c) show(Number(c.dataset.i) === cur ? cur + 1 : Number(c.dataset.i), true);
+          });
+          el.querySelectorAll('[data-step]').forEach((b) => b.addEventListener('click', () => show(cur + Number(b.dataset.step), true)));
+          dots.forEach((d) => d.addEventListener('click', () => show(Number(d.dataset.go), true)));
+
+          // Scroll (mouse wheel or trackpad) anywhere on the slide flips cards.
+          let acc = 0;
+          let lastFlip = 0;
+          let lastWheel = 0;
+          el.addEventListener('wheel', (e) => {
+            if (n < 2) return;
+            e.preventDefault();
+            const now = performance.now();
+            if (now - lastWheel > 250) acc = 0;
+            lastWheel = now;
+            acc += Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+            if (now - lastFlip < 450 || Math.abs(acc) < 30) return;
+            show(cur + (acc > 0 ? 1 : -1), true);
+            acc = 0;
+            lastFlip = now;
+          }, { passive: false });
+
+          // Up/down arrow keys flip cards; left/right still move between slides.
+          const onKey = (e) => {
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+              e.preventDefault();
+              show(cur + (e.key === 'ArrowDown' ? 1 : -1), true);
+            }
+          };
+          document.addEventListener('keydown', onKey);
+
+          // Holographic tilt follows the pointer on the front card.
           const move = (e) => {
+            const c = front();
+            if (!stage || !c?.classList.contains('dealt')) return;
             const r = stage.getBoundingClientRect();
             const px = (e.clientX - r.left) / r.width - 0.5;
             const py = (e.clientY - r.top) / r.height - 0.5;
-            c.style.transform = `translateZ(60px) rotateY(${px * 22}deg) rotateX(${-py * 18}deg)`;
+            c.classList.add('tilting');
+            c.style.setProperty('--ty', `${(px * 22).toFixed(2)}deg`);
+            c.style.setProperty('--tx', `${(-py * 18).toFixed(2)}deg`);
           };
-          setTimeout(() => stage.addEventListener('pointermove', move), 1700);
-          el.addEventListener('slide:leave', () => stage.removeEventListener('pointermove', move), { once: true });
+          stage?.addEventListener('pointermove', move);
+
+          el.addEventListener('slide:leave', () => {
+            clearInterval(tick);
+            clearTimeout(dealFallback);
+            stage?.removeEventListener('pointermove', move);
+            document.removeEventListener('keydown', onKey);
+          }, { once: true });
         },
       });
     }
@@ -664,7 +781,7 @@ export function buildSlides(s, opts = {}) {
           <p class="kicker rv" style="--d:100">Prompting age</p>
           <h2 class="h-md rv" style="--d:200;max-width:16ch">Based on how you write, your prompting age is…</h2>
           <div class="age-num">${digits.map(reel).join('')}</div>
-          <p class="h-md rv" style="--d:2300;color:var(--ac)">${esc(pa.label)}</p>
+          <p class="h-md age-label rv" style="--d:2300;color:var(--ac)">${esc(pa.label)}</p>
           <div class="reasons">${pa.reasons.map((r, i) => `<div class="rv" style="--d:${2900 + i * 350}">${esc(r.text)}</div>`).join('')}</div>
         </div>`,
       enter: (el, api) => {

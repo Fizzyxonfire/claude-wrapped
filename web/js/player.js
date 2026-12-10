@@ -112,6 +112,7 @@ export class Player {
     this.api = {
       audio,
       setDuration: (ms) => { this.elapsed = 0; this.duration = ms; },
+      paused: () => this.paused,
       next: () => this.next(),
       action: (a) => this.onAction?.(a),
     };
