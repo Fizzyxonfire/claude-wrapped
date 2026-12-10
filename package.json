@@ -1,0 +1,41 @@
+{
+  "name": "unwrap-claude",
+  "version": "1.0.0",
+  "description": "Your year with Claude, unwrapped. A Wrapped-style story of your Claude Code and claude.ai history that runs 100% locally.",
+  "type": "module",
+  "bin": {
+    "unwrap-claude": "bin/unwrap-claude.js"
+  },
+  "files": [
+    "bin",
+    "web",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "start": "node bin/unwrap-claude.js",
+    "demo": "node bin/unwrap-claude.js --demo",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=18.17"
+  },
+  "keywords": [
+    "claude",
+    "claude-code",
+    "wrapped",
+    "year-in-review",
+    "stats",
+    "anthropic",
+    "cli"
+  ],
+  "homepage": "https://fizzyxonfire.github.io/claude-wrapped/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/fizzyxonfire/claude-wrapped.git"
+  },
+  "bugs": {
+    "url": "https://github.com/fizzyxonfire/claude-wrapped/issues"
+  },
+  "license": "MIT"
+}

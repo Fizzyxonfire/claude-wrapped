@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Claude Wrapped — your year with Claude, unwrapped</title>
+  <meta name="description" content="A Wrapped-style story of your year with Claude. Drop in your Claude Code history or claude.ai export. Runs 100% in your browser." />
+  <meta name="theme-color" content="#141210" />
+  <meta property="og:title" content="Claude Wrapped" />
+  <meta property="og:description" content="Your year with Claude, unwrapped. 100% local, open source." />
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,300..800&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;600;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/app.css" />
+</head>
+<body>
+  <div class="grain" aria-hidden="true"></div>
+
+  <!-- Landing -->
+  <main id="landing" class="screen landing is-active">
+    <div class="mesh" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <header class="topbar">
+      <a class="brand" href="./"><span class="brand-mark" data-mascot="mini"></span>Claude Wrapped</a>
+      <a class="gh" href="https://github.com/fizzyxonfire/claude-wrapped" id="repo-link" target="_blank" rel="noopener">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+        Open source
+      </a>
+    </header>
+
+    <section class="hero">
+      <div class="hero-mascot" data-mascot="hero" aria-hidden="true"></div>
+      <p class="eyebrow"><span class="dot"></span> <span id="year-label">2026</span> edition · 100% on your device</p>
+      <h1 class="hero-title">
+        <span class="ln"><span>Your year</span></span>
+        <span class="ln"><span>with <em>Claude,</em></span></span>
+        <span class="ln"><span>unwrapped.</span></span>
+      </h1>
+      <p class="hero-sub">Every prompt, every late-night fix, every <q>please</q>. Turned into a story you'll actually want to share.</p>
+    </section>
+
+    <section class="pick" aria-label="Choose your data">
+      <article class="card card-code">
+        <div class="card-tag">Claude Code</div>
+        <h2>Run one command</h2>
+        <p>Reads your local session history and opens your Wrapped. Nothing is uploaded.</p>
+        <button class="cmd" type="button" data-copy="npx github:fizzyxonfire/claude-wrapped" aria-label="Copy command">
+          <span class="prompt">$</span> <span class="cmd-text">npx github:fizzyxonfire/claude-wrapped</span> <span class="copy-hint">copy</span>
+        </button>
+        <div class="or"><span>or pick your folder</span></div>
+        <label class="btn btn-ghost">
+          <input type="file" id="pick-folder" webkitdirectory directory multiple hidden />
+          Choose <code>~/.claude</code> folder
+        </label>
+        <p class="fine">Hidden folder? On macOS press <kbd>⌘</kbd><kbd>⇧</kbd><kbd>.</kbd> in the picker. On Windows it's in <code>C:\Users\you\.claude</code>.</p>
+      </article>
+
+      <article class="card card-chat" id="drop">
+        <div class="card-tag">claude.ai</div>
+        <h2>Drop your export</h2>
+        <p>Settings → Privacy → <b>Export data</b>. You'll get an email with a <code>.zip</code>. Drop it here, as is.</p>
+        <label class="dropzone">
+          <input type="file" id="pick-file" accept=".zip,.json,.jsonl" multiple hidden />
+          <span class="dz-icon" aria-hidden="true">
+            <svg viewBox="0 0 48 48"><path d="M24 6v26m0 0-9-9m9 9 9-9M8 34v5a3 3 0 0 0 3 3h26a3 3 0 0 0 3-3v-5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </span>
+          <span class="dz-text"><b>Drop .zip here</b><br />or click to browse</span>
+        </label>
+      </article>
+
+      <article class="card card-demo">
+        <div class="card-tag">Just looking?</div>
+        <h2>Try the demo</h2>
+        <p>Meet Alex: thousands of prompts, a suspicious number of late-night sessions, and a pixel-art dungeon game.</p>
+        <button class="btn btn-solid" id="demo-btn" type="button">Play the demo <span aria-hidden="true">→</span></button>
+      </article>
+    </section>
+
+    <footer class="foot">
+      <p><b>Private by design.</b> Your history is read by your own browser (or your own terminal) and never leaves your device. There is no server.</p>
+      <p class="fine">Unofficial fan project. Not affiliated with or endorsed by Anthropic. Wrapped-style recaps are a love letter to the year-in-review format.</p>
+    </footer>
+  </main>
+
+  <!-- Loading -->
+  <section id="loading" class="screen loading" aria-live="polite">
+    <div class="loader">
+      <svg class="loader-ring" viewBox="0 0 120 120" aria-hidden="true">
+        <circle cx="60" cy="60" r="52" class="track" />
+        <circle cx="60" cy="60" r="52" class="bar" id="loader-bar" />
+      </svg>
+      <div class="loader-mascot" data-mascot="mini"></div>
+    </div>
+    <p class="loader-quip" id="loader-quip">Counting every “please”…</p>
+    <p class="loader-meta" id="loader-meta"></p>
+  </section>
+
+  <!-- Ready / gift -->
+  <section id="ready" class="screen ready">
+    <div class="mesh" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <p class="eyebrow" id="ready-eyebrow">It's ready</p>
+    <h2 class="ready-title" id="ready-title">Your 2026 Wrapped is here.</h2>
+    <button class="gift" id="gift" type="button" aria-label="Unwrap your Claude Wrapped">
+      <span class="gift-lid"><span class="bow"><i></i><i></i></span></span>
+      <span class="gift-box"><span class="ribbon"></span></span>
+      <span class="gift-glow" aria-hidden="true"></span>
+    </button>
+    <p class="ready-hint">Tap the gift to unwrap · sound on <span aria-hidden="true">🔊</span></p>
+    <button class="link" id="ready-back" type="button">← Use different data</button>
+  </section>
+
+  <!-- Player -->
+  <section id="player" class="screen player" aria-roledescription="story">
+    <div class="ambient" id="ambient" aria-hidden="true"></div>
+    <div class="stage" id="stage">
+      <div class="slides" id="slides"></div>
+      <div class="chrome">
+        <div class="progress" id="progress"></div>
+        <div class="chrome-row">
+          <span class="chrome-brand"><span data-mascot="mini"></span>Claude Wrapped <b id="chrome-year">'26</b></span>
+          <div class="chrome-btns">
+            <button type="button" class="ic" id="btn-pause" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></button>
+            <button type="button" class="ic" id="btn-sound" aria-label="Mute"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path class="wave" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg></button>
+            <button type="button" class="ic" id="btn-close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button>
+          </div>
+        </div>
+      </div>
+      <div class="paused-pill" id="paused-pill">Paused</div>
+      <div class="tap-hint" id="tap-hint"><span>Tap to continue</span></div>
+    </div>
+    <p class="kbd-hint">← → to navigate · space to pause · M to mute</p>
+  </section>
+
+  <div class="toast" id="toast" role="status"></div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
