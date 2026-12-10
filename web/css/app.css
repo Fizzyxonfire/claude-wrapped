@@ -343,8 +343,8 @@ kbd {
 .pill { display: inline-block; padding: 1.2cqw 3cqw; border-radius: 99px; background: var(--fg); color: var(--bg); font-weight: 700; font-size: 3.4cqw; }
 
 /* Reveal system: elements wait hidden until the slide gets .on */
-.slide .rv, .slide .ln > span, .slide .pop, .slide .chars > span, .slide .words > span, .slide .grow-x, .slide .grow-y, .slide .blur-in, .slide .slide-l, .slide .slide-r, .slide .drop { animation-fill-mode: both; animation-play-state: paused; }
-.slide.on .rv, .slide.on .ln > span, .slide.on .pop, .slide.on .chars > span, .slide.on .words > span, .slide.on .grow-x, .slide.on .grow-y, .slide.on .blur-in, .slide.on .slide-l, .slide.on .slide-r, .slide.on .drop { animation-play-state: running; }
+.slide .rv, .slide .ln > span, .slide .pop, .slide .chars .cw > span, .slide .words > span, .slide .grow-x, .slide .grow-y, .slide .blur-in, .slide .slide-l, .slide .slide-r, .slide .drop { animation-fill-mode: both; animation-play-state: paused; }
+.slide.on .rv, .slide.on .ln > span, .slide.on .pop, .slide.on .chars .cw > span, .slide.on .words > span, .slide.on .grow-x, .slide.on .grow-y, .slide.on .blur-in, .slide.on .slide-l, .slide.on .slide-r, .slide.on .drop { animation-play-state: running; }
 .slide .rv { animation: rv 0.9s var(--ease-out) calc(var(--d, 0) * 1ms) both paused; }
 .slide .ln > span { animation: mask-up 1s var(--ease-out) calc(var(--d, 0) * 1ms) both paused; }
 .slide .pop { animation: pop 0.9s var(--ease-back) calc(var(--d, 0) * 1ms) both paused; }
@@ -354,8 +354,8 @@ kbd {
 .slide .drop { animation: drop 1s var(--ease-back) calc(var(--d, 0) * 1ms) both paused; }
 .slide .grow-x { transform-origin: left; animation: grow-x 1.1s var(--ease-out) calc(var(--d, 0) * 1ms) both paused; }
 .slide .grow-y { transform-origin: bottom; animation: grow-y 1.1s var(--ease-out) calc(var(--d, 0) * 1ms) both paused; }
-.slide .chars > span, .slide .words > span { display: inline-block; animation: char 0.9s var(--ease-back) calc((var(--d, 0) + var(--i, 0) * var(--st, 40)) * 1ms) both paused; }
-.chars .sp { width: 0.25em; }
+.slide .chars .cw > span, .slide .words > span { display: inline-block; animation: char 0.9s var(--ease-back) calc((var(--d, 0) + var(--i, 0) * var(--st, 40)) * 1ms) both paused; }
+.chars .cw { display: inline-block; white-space: nowrap; }
 
 @keyframes rv { from { opacity: 0; transform: translateY(6cqw); } }
 @keyframes pop { from { opacity: 0; transform: scale(0.3) rotate(-10deg); } }
@@ -726,7 +726,7 @@ kbd {
 .sum-cols { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 4cqw; margin-top: 5cqw; }
 .sum-cols h5 { margin: 0 0 1.6cqw; font-family: var(--mono); font-size: 2.4cqw; letter-spacing: 0.14em; text-transform: uppercase; opacity: 0.65; font-weight: 700; }
 .sum-cols ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 1.1cqw; counter-reset: r; }
-.sum-cols li { counter-increment: r; font-size: 3.6cqw; font-weight: 700; letter-spacing: -0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sum-cols li { counter-increment: r; font-size: 3.4cqw; line-height: 1.15; font-weight: 700; letter-spacing: -0.02em; text-wrap: balance; overflow-wrap: anywhere; }
 .sum-cols li::before { content: counter(r); display: inline-block; width: 4cqw; font-family: var(--mono); opacity: 0.55; font-weight: 600; }
 .sum-stats { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 3cqw 4cqw; margin-top: auto; padding-top: 4cqw; }
 .sum-stats div span { display: block; font-family: var(--mono); font-size: 2.3cqw; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.65; }

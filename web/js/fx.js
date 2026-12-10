@@ -40,10 +40,69 @@ export function rng(seed = 1) {
   };
 }
 
+// Splits a word into what a reader sees as single letters, so "š" or an emoji never comes apart.
+const segmenter = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
+const letters = (w) => (segmenter ? [...segmenter.segment(w)].map((x) => x.segment) : [...w]);
+
+/** Letter-by-letter reveal. Each word sits in one unbreakable box, so lines only wrap between words. */
 export function chars(text, { d = 0, st = 38 } = {}) {
   let i = 0;
-  const out = [...String(text)].map((ch) => (ch === ' ' ? '<span class="sp"> </span>' : `<span style="--i:${i++}">${esc(ch)}</span>`)).join('');
+  const out = String(text).normalize('NFC').split(/\s+/).filter(Boolean)
+    .map((w) => `<span class="cw">${letters(w).map((ch) => `<span style="--i:${i++}">${esc(ch)}</span>`).join('')}</span>`)
+    .join(' ');
   return `<span class="chars" style="--d:${d};--st:${st}">${out}</span>`;
+}
+
+/** Shrinks a heading built with chars() until its widest word fits on one line. */
+export function fitWords(el, { min = 7 } = {}) {
+  if (!el?.parentElement) return;
+  // Measure against the parent's content box: a centred heading is only as wide as its text.
+  const pcs = getComputedStyle(el.parentElement);
+  const avail = el.parentElement.clientWidth - parseFloat(pcs.paddingLeft) - parseFloat(pcs.paddingRight);
+  const widest = Math.max(0, ...[...el.querySelectorAll('.cw')].map((w) => w.offsetWidth));
+  if (!avail || widest <= avail) return;
+  const stage = el.closest('.stage')?.clientWidth || avail;
+  const px = parseFloat(getComputedStyle(el).fontSize) * (avail / widest) * 0.97;
+  el.style.fontSize = `${Math.max(min, (px / stage) * 100).toFixed(2)}cqw`;
+}
+
+/**
+ * Shortens long text without cutting a sentence in half: keeps as many whole sentences
+ * as fit in `max` characters. A first sentence longer than that is still shown whole, up
+ * to `hard` characters; only past that does it end at a word, with an ellipsis.
+ * Pass `cut: true` when the text was already cut short, so its unfinished end is dropped.
+ */
+export function wholeSentences(text, { max = 180, hard = 280, cut = false } = {}) {
+  const parts = String(text).split(/\n+/).map((p) => p.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  const all = parts.join(' ');
+  if (!cut && all.length <= max) return all;
+  // A sentence ends at . ! ? or … (plus any closing quote or bracket) followed by a space,
+  // so things like "v1.2" or "example.com" stay in one piece. Line breaks end one too.
+  const units = parts.flatMap((p) => p.split(/(?<=[.!?…]["'”’)\]]*)\s+/));
+  const partial = cut ? units.pop() : null;
+  // Everything up to the last finished sentence ("MISSION:" or a title line doesn't count as one).
+  const finished = (t) => t.match(/^[\s\S]*[.!?…]["'”’)\]]*(?=\s|$)/)?.[0] || '';
+  let out = '';
+  for (const u of units) {
+    const next = out ? `${out} ${u}` : u;
+    // Keep it short once there's a finished sentence; until then, allow up to `hard`.
+    if (next.length > (finished(out) ? max : hard)) break;
+    out = next;
+  }
+  return finished(out) || (units.length || !cut ? shorten(out || units[0] || all, hard) : shorten(partial, hard));
+}
+
+/** Cuts text to at most n characters at the end of a word, with an ellipsis. */
+export function shorten(text, n) {
+  const s = String(text).trim();
+  if (s.length <= n) return s;
+  const head = s.slice(0, n - 1);
+  // Prefer the end of a clause, then any word boundary; hard-cut only a single giant word.
+  const clause = head.search(/[,;:–—](?=[^,;:–—]*$)/);
+  if (clause > n * 0.6) return `${head.slice(0, clause).trimEnd()}…`;
+  const gap = head.search(/[\s_\-/](?=[^\s_\-/]*$)/);
+  const end = gap > n * 0.5 ? head.slice(0, gap) : head;
+  return `${end.replace(/[\s,;:.\-–—_/]+$/, '')}…`;
 }
 
 export function words(text, { d = 0, st = 70 } = {}) {

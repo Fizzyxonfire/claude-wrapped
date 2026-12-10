@@ -1,6 +1,7 @@
 // Every story in the Wrapped. Each slide returns markup plus an optional enter()
 // hook for JS-driven motion. Slides that don't fit the data return null.
-import { esc, fmt, compact, plural, chars, lines, countUp, typewriter, confetti, sparkles, ringText, rng, hourLabel, dateLabel, MONTHS, DAYS, mascotSVG } from './fx.js';
+import { FIRST_PROMPT_CHARS } from '../core/analyzer.js';
+import { esc, fmt, compact, plural, chars, fitWords, wholeSentences, shorten, lines, countUp, typewriter, confetti, sparkles, ringText, rng, hourLabel, dateLabel, MONTHS, DAYS, mascotSVG } from './fx.js';
 
 // "an 8-chapter", "an 11-chapter", "a 12-chapter"
 const anFor = (n) => { const d = String(Math.round(n)); return d[0] === '8' || (d.length % 3 === 2 && /^1[18]/.test(d)) ? 'An' : 'A'; };
@@ -25,7 +26,7 @@ const PERSONA_THEME = {
 export const personaTheme = (id) => PERSONA_THEME[id] || PERSONA_THEME.builder;
 
 const theme = (bg, fg, ac, ac2, extra = {}) => ({ bg, fg, ac, ac2, chrome: fg, amb: extra.amb || (bg.startsWith('#') ? bg : ac), ...extra });
-const trunc = (s, n) => (String(s).length > n ? String(s).slice(0, n - 1).trimEnd() + '…' : String(s));
+const trunc = shorten;
 const pctOf = (a, b) => (b ? Math.round((a / b) * 100) : 0);
 const pick = (arr, seed) => arr[Math.abs(seed) % arr.length];
 
@@ -50,6 +51,8 @@ export function buildSlides(s, opts = {}) {
         <p class="lead rv" style="--d:1250">${y} was a big year for the two of us.</p>
         <p class="lead serif rv" style="--d:1700;font-size:6.4cqw;margin-top:3cqw">Let's unwrap it.</p>
       </div>`,
+    // A long name gets a smaller heading instead of spilling off the edge.
+    enter: (el) => fitWords(el.querySelector('.h-xl')),
   });
 
   // 2 ─ Opening line (the "intro track") ─────────────────────────────────────
@@ -63,7 +66,9 @@ export function buildSlides(s, opts = {}) {
       : h < 5 ? 'Kicking off the year after midnight. Iconic behaviour.'
       : d.getMonth() >= 3 ? 'Fashionably late to the year. You more than made up for it.'
       : 'And just like that, the story began.';
-    const text = trunc(s.firstPrompt.text.replace(/\s+/g, ' '), 170);
+    // Whole sentences only: the first one or two, never a sentence cut off halfway.
+    const text = wholeSentences(s.firstPrompt.text, { max: 180, hard: 280, cut: s.firstPrompt.text.length >= FIRST_PROMPT_CHARS });
+    const bubbleSize = text.length > 200 ? 'font-size:3.9cqw' : text.length > 130 ? 'font-size:4.25cqw' : '';
     add({
       id: 'opening', duration: 9500, transition: 'blinds',
       theme: theme(C.butter, C.ink, C.coral, C.ink),
@@ -73,7 +78,7 @@ export function buildSlides(s, opts = {}) {
           <p class="kicker rv" style="--d:200">Your opening line</p>
           <h2 class="h-lg">${lines(['It all started', `on ${when.split(',')[0]},`], 300)}</h2>
           <p class="lead rv" style="--d:700">${esc(when.split(', ')[1] || '')} at ${esc(at)}.</p>
-          <div class="bubble rv" style="--d:900"><span class="tw"></span></div>
+          <div class="bubble rv" style="--d:900;${bubbleSize}"><span class="tw"></span></div>
           <div class="bubble-meta rv" style="--d:1000"><span>You → Claude</span><span>${s.firstPrompt.source === 'chat' ? 'claude.ai' : 'Claude Code'}</span></div>
           <p class="small rv" style="--d:3800;margin-top:auto;font-size:4.4cqw">${esc(caption)}</p>
         </div>`,
@@ -932,7 +937,7 @@ export function buildSlides(s, opts = {}) {
             <div class="sum-head"><span data-mascot="mini">${mascotSVG({ bob: false })}</span>Claude Wrapped ${y}</div>
             <div class="sum-persona"><small>${esc(name ? `${name} is` : "I'm")}</small>${esc(pe?.name || 'One of a kind')}</div>
             <div class="sum-cols">
-              <div><h5>${leftTitle}</h5><ol>${leftList.slice(0, 5).map((x) => `<li>${esc(trunc(x, 22))}</li>`).join('')}</ol></div>
+              <div><h5>${leftTitle}</h5><ol>${leftList.slice(0, 5).map((x) => `<li>${esc(trunc(x, 19))}</li>`).join('')}</ol></div>
               <div><h5>Top genres</h5><ol>${s.genres.slice(0, 5).map((g) => `<li>${esc(g.name)}</li>`).join('')}</ol></div>
             </div>
             <div class="sum-stats">

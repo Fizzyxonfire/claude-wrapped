@@ -1,6 +1,6 @@
 // Renders the summary as a 1080×1920 story image you can save or share.
 import { personaTheme } from './slides.js';
-import { mascotSVG, fmt, compact, hourLabel, toast } from './fx.js';
+import { mascotSVG, fmt, compact, hourLabel, toast, shorten } from './fx.js';
 
 const W = 1080;
 const H = 1920;
@@ -22,10 +22,15 @@ function wrap(ctx, text, max) {
   return out;
 }
 
+// Shortens text until it fits the width, ending at a whole word where it can.
 function fit(ctx, text, max) {
-  let s = String(text);
-  while (s.length > 1 && ctx.measureText(s).width > max) s = s.slice(0, -2) + '…';
-  return s;
+  const s = String(text);
+  if (ctx.measureText(s).width <= max) return s;
+  for (let n = s.length - 1; n > 1; n--) {
+    const t = shorten(s, n);
+    if (ctx.measureText(t).width <= max) return t;
+  }
+  return '…';
 }
 
 function rr(ctx, x, y, w, h, r) {

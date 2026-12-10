@@ -5,6 +5,9 @@
 import { classifyTopic, GENRES } from './topics.js';
 import { buildInsights } from './insights.js';
 
+// How much of the year's first and last prompt to keep: enough for the slides to show whole sentences.
+export const FIRST_PROMPT_CHARS = 1000;
+
 const MINUTE = 60000;
 const IDLE_GAP = 15 * MINUTE; // gaps longer than this don't count as time together
 
@@ -170,8 +173,8 @@ export function createAnalyzer() {
     b.hours[d.getHours()]++;
     b.weekdays[d.getDay()]++;
     inc(b.days, dayKey(d));
-    if (!b.first || ts < b.first.ts) b.first = { ts, text: text.slice(0, 320), source: s.source };
-    if (!b.last || ts > b.last.ts) b.last = { ts, text: text.slice(0, 320), source: s.source };
+    if (!b.first || ts < b.first.ts) b.first = { ts, text: text.slice(0, FIRST_PROMPT_CHARS), source: s.source };
+    if (!b.last || ts > b.last.ts) b.last = { ts, text: text.slice(0, FIRST_PROMPT_CHARS), source: s.source };
     if (!b.longest || words > b.longest.words) b.longest = { ts, words };
 
     b.promptLengths.push(words);
