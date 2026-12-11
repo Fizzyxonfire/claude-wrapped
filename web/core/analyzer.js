@@ -82,6 +82,27 @@ export const dayKey = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(
 const inc = (map, key, by = 1) => map.set(key, (map.get(key) || 0) + by);
 const countWords = (t) => (t.match(/\S+/g) || []).length;
 const lineCount = (t) => (typeof t === 'string' && t.length ? t.split('\n').length : 0);
+// Lines added and removed between two versions of some text. Unchanged lines (in any order)
+// don't count, so an edit that tweaks one line of a ten-line block is +1 -1, not +10 -10.
+export function lineDiff(before, after) {
+  const a = typeof before === 'string' && before.length ? before.split('\n') : [];
+  const b = typeof after === 'string' && after.length ? after.split('\n') : [];
+  const pool = new Map();
+  for (const l of a) pool.set(l, (pool.get(l) || 0) + 1);
+  let added = 0;
+  for (const l of b) {
+    const n = pool.get(l);
+    if (n) pool.set(l, n - 1);
+    else added++;
+  }
+  let removed = 0;
+  for (const n of pool.values()) removed += n;
+  return { added, removed };
+}
+const MAX_TRACKED = 400000; // don't keep the text of huge files around
+// Claude's own throwaway files (its scratchpad, the system temp folder) aren't code it wrote for you.
+const SCRATCH_PATH = /[\\/]scratchpad[\\/]|[\\/]AppData[\\/]Local[\\/]Temp[\\/]|^\/(?:private\/)?(?:tmp|var\/folders)\//i;
+export const isScratchPath = (fp) => SCRATCH_PATH.test(String(fp || ''));
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const topN = (map, n, mapFn) =>
   [...map.entries()].sort((a, b) => b[1] - a[1]).slice(0, n).map(mapFn || (([k, v]) => ({ name: k, count: v })));
@@ -128,6 +149,8 @@ export function createAnalyzer() {
   const titles = new Map(); // sessionId -> { ai, custom }
   const seen = new Set(); // event uuids, so resumed/copied sessions aren't double counted
   const seenMsg = new Set(); // assistant message ids (one API message spans several JSONL lines)
+  const repliedMsg = new Set(); // assistant messages that ended a turn (an actual reply, not a tool step)
+  const fileText = new Map(); // last known text of files Claude wrote, so rewrites only count what changed
   const meta = { name: null, sources: { code: false, chat: false } };
 
   const bucketFor = (ts) => {
@@ -142,7 +165,7 @@ export function createAnalyzer() {
     if (!s) {
       s = {
         id, source: init.source, project: init.project || null, prompts: 0, replies: 0, tools: 0,
-        start: init.ts, end: init.ts, activeMs: 0, lastTs: 0, months: Array(12).fill(0), firstPrompt: null,
+        start: init.ts, end: init.ts, activeMs: 0, lastTs: 0, stretchMs: 0, bestStretchMs: 0, months: Array(12).fill(0), firstPrompt: null,
         linesAdded: 0, toolCounts: new Map(), langs: new Map(),
       };
       b.sessions.set(id, s);
@@ -152,7 +175,13 @@ export function createAnalyzer() {
   }
 
   function touch(s, ts) {
-    if (s.lastTs && ts > s.lastTs && ts - s.lastTs < IDLE_GAP) s.activeMs += ts - s.lastTs;
+    if (s.lastTs && ts > s.lastTs) {
+      if (ts - s.lastTs < IDLE_GAP) {
+        s.activeMs += ts - s.lastTs;
+        s.stretchMs += ts - s.lastTs;
+        if (s.stretchMs > s.bestStretchMs) s.bestStretchMs = s.stretchMs;
+      } else s.stretchMs = 0; // a long pause ends the sitting
+    }
     if (ts > s.lastTs) s.lastTs = ts;
     if (ts < s.start) s.start = ts;
     if (ts > s.end) s.end = ts;
@@ -220,6 +249,7 @@ export function createAnalyzer() {
   }
 
   function addLines(b, s, fp, added, removed) {
+    if (isScratchPath(fp)) return;
     b.linesAdded += added;
     b.linesRemoved += removed;
     if (s) s.linesAdded += added;
@@ -250,9 +280,23 @@ export function createAnalyzer() {
     if (s) { s.tools++; inc(s.toolCounts, name); }
     input = input && typeof input === 'object' ? input : {};
     const fp = input.file_path || input.notebook_path || input.path;
-    if (name === 'Write' && typeof input.content === 'string') addLines(b, s, fp, lineCount(input.content), 0);
-    else if (name === 'Edit' && typeof input.new_string === 'string') addLines(b, s, fp, lineCount(input.new_string), lineCount(input.old_string));
-    else if (name === 'MultiEdit' && Array.isArray(input.edits)) for (const e of input.edits) addLines(b, s, fp, lineCount(e.new_string), lineCount(e.old_string));
+    const key = fp ? String(fp).replace(/\\/g, '/').toLowerCase() : null;
+    const remember = (text) => { if (key) { if (typeof text === 'string' && text.length <= MAX_TRACKED) fileText.set(key, text); else fileText.delete(key); } };
+    const edit = (oldS, newS, all) => {
+      const { added, removed } = lineDiff(oldS, newS);
+      addLines(b, s, fp, added, removed);
+      const cur = key && fileText.get(key);
+      if (typeof cur === 'string' && typeof oldS === 'string' && oldS && cur.includes(oldS)) remember(all ? cur.split(oldS).join(newS) : cur.replace(oldS, () => newS));
+      else if (key) fileText.delete(key);
+    };
+    if (name === 'Write' && typeof input.content === 'string') {
+      // Rewriting a file Claude wrote before only counts the lines that changed.
+      const prev = key ? fileText.get(key) : undefined;
+      const { added, removed } = typeof prev === 'string' ? lineDiff(prev, input.content) : { added: lineCount(input.content), removed: 0 };
+      addLines(b, s, fp, added, removed);
+      remember(input.content);
+    } else if (name === 'Edit' && typeof input.new_string === 'string') edit(input.old_string, input.new_string, input.replace_all);
+    else if (name === 'MultiEdit' && Array.isArray(input.edits)) { for (const e of input.edits) if (e && typeof e.new_string === 'string') edit(e.old_string, e.new_string, e.replace_all); }
     else if (name === 'NotebookEdit' && typeof input.new_source === 'string') addLines(b, s, fp, lineCount(input.new_source), 0);
     else if (name === 'Read') b.filesRead++;
     if (fp && /^(?:Write|Edit|MultiEdit|NotebookEdit)$/.test(name)) b.files.add(String(fp));
@@ -264,7 +308,10 @@ export function createAnalyzer() {
   const projectFromCwd = (cwd) => {
     if (!cwd) return null;
     const parts = String(cwd).split(/[\\/]+/).filter(Boolean);
-    return parts.length ? parts[parts.length - 1] : null;
+    const name = parts.length ? parts[parts.length - 1] : null;
+    // The desktop app's throwaway "no folder" workspaces aren't projects you'd recognise.
+    if (!name || /^scratch-\d{4}-\d{2}-\d{2}-[0-9a-f]+$/i.test(name) || parts.some((p) => p === 'scratch-workspaces')) return null;
+    return name;
   };
 
   /** One parsed line of a Claude Code transcript (~/.claude/projects/**\/*.jsonl). */
@@ -307,21 +354,31 @@ export function createAnalyzer() {
     const msg = o.message || {};
 
     if (o.type === 'user') {
+      // Turns the app or a tool sent on your behalf aren't yours: compaction summaries,
+      // scheduled tasks, background-task notices and SDK calls.
+      const turn = o.turnOrigin;
+      const automated = o.isCompactSummary || o.isVisibleInTranscriptOnly || o.promptSource === 'system'
+        || (o.origin && o.origin.kind && o.origin.kind !== 'human')
+        || (typeof turn === 'string' && turn !== 'human');
       const content = msg.content;
       const blocks = typeof content === 'string' ? [{ type: 'text', text: content }] : Array.isArray(content) ? content : [];
       for (const block of blocks) {
         if (!block) continue;
         if (block.type === 'image') { b.images++; continue; }
         if (block.type === 'tool_result') { if (block.is_error) b.toolErrors++; continue; }
-        if (block.type !== 'text' || typeof block.text !== 'string' || side || o.isMeta) continue;
-        let text = block.text;
+        if (block.type !== 'text' || typeof block.text !== 'string' || side || o.isMeta || automated) continue;
+        // Notes the app adds go first; text you pasted counts, but your own words around it
+        // are what we read your style from.
+        let text = block.text.replace(/<system-reminder>[\s\S]*?<\/system-reminder>/g, '');
+        let pasted = '';
+        text = text.replace(/<pasted_content\b[^>]*>([\s\S]*?)<\/pasted_content\b[^>]*>/g, (_, inner) => { pasted += inner + '\n'; return ' '; });
+        if (!text.trim() && pasted.trim()) text = pasted;
         if (text.startsWith('[Request interrupted by user')) { b.interrupts++; continue; }
         const slash = text.match(/<command-name>\/?([^<\s]+)<\/command-name>/);
         if (slash) { inc(b.slash, '/' + slash[1]); continue; }
         if (/^\s*</.test(text) || text.startsWith('Caveat:') || /^\[(?:Usage limit|Earlier usage)/.test(text)) continue;
         const imgs = text.match(/\[Image[^\]]*\]/g);
         if (imgs) { b.images += imgs.length; text = text.replace(/\[Image[^\]]*\]\s*/g, ''); }
-        text = text.replace(/<system-reminder>[\s\S]*?<\/system-reminder>/g, '');
         if (!text.trim()) continue;
         touch(s, ts);
         ingestPrompt(b, s, ts, text);
@@ -344,7 +401,18 @@ export function createAnalyzer() {
         if (model) inc(b.modelOut, model, u.output_tokens || 0);
       }
       if (typeof o.thinkingDurationMs === 'number') b.thinkingMs += o.thinkingDurationMs;
-      if (!side) { b.replies++; s.replies++; }
+    }
+    // Claude Code logs every step of a turn as its own message. Only the one that ends the
+    // turn (stop_reason end_turn and friends) is a reply you'd recognise. Older logs without
+    // stop_reason fall back to counting messages that contain text.
+    const stop = msg.stop_reason;
+    const hasText = Array.isArray(msg.content) && msg.content.some((c) => c && c.type === 'text' && typeof c.text === 'string' && c.text.trim());
+    const isReply = stop ? stop !== 'tool_use' : stop === undefined && hasText;
+    const replyKey = msg.id || o.uuid;
+    if (!side && isReply && !(replyKey && repliedMsg.has(replyKey))) {
+      if (replyKey) repliedMsg.add(replyKey);
+      b.replies++;
+      s.replies++;
     }
     const content = Array.isArray(msg.content) ? msg.content : typeof msg.content === 'string' ? [{ type: 'text', text: msg.content }] : [];
     for (const block of content) {
@@ -500,7 +568,7 @@ function summarize(b, { year, yearsAvailable, now, titles, meta }) {
     .slice(0, 5)
     .map((s) => ({ title: s.title || 'Untitled chat', messages: s.prompts + s.replies, prompts: s.prompts, activeMinutes: Math.round(s.activeMs / MINUTE), genre: s.genre, first: s.start, last: s.end }));
 
-  const longestSession = sessions.slice().sort((a, c) => c.activeMs - a.activeMs)[0];
+  const longestSession = sessions.slice().sort((a, c) => c.bestStretchMs - a.bestStretchMs)[0];
 
   const activeMs = sessions.reduce((a, s) => a + s.activeMs, 0) + sessions.length * MINUTE;
   // mcp__ccd_* are Claude desktop app plumbing, not tools you'd recognise.
@@ -566,7 +634,7 @@ function summarize(b, { year, yearsAvailable, now, titles, meta }) {
     lastPrompt: b.last,
     longestPrompt: b.longest,
     longestSession: longestSession
-      ? { title: longestSession.title || longestSession.project || 'Untitled', minutes: Math.round(longestSession.activeMs / MINUTE), prompts: longestSession.prompts, source: longestSession.source }
+      ? { title: longestSession.title || longestSession.project || 'Untitled', minutes: Math.round(longestSession.bestStretchMs / MINUTE), totalMinutes: Math.round(longestSession.activeMs / MINUTE), prompts: longestSession.prompts, source: longestSession.source }
       : null,
     genres,
     monthGenres: monthGenre.map((m) => (m.size ? topN(m, 1)[0].name : null)),

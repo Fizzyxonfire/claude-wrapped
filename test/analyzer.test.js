@@ -96,3 +96,71 @@ test('demo stats are complete and stable', () => {
   assert.equal(a.genres.length > 3, true);
   assert.deepEqual(a.totals, b.totals);
 });
+
+// ── Data accuracy ─────────────────────────────────────────────────────────
+import { lineDiff, isScratchPath } from '../web/core/analyzer.js';
+import { at } from './helpers.js';
+
+const ev = (o) => ({ sessionId: 'x', cwd: '/home/me/code/app', ...o });
+const user = (uuid, ts, content, extra = {}) => ev({ type: 'user', uuid, timestamp: ts, message: { role: 'user', content }, ...extra });
+const asst = (uuid, ts, id, content, stop) => ev({ type: 'assistant', uuid, timestamp: ts, message: { id, model: 'claude-opus-5-5', content, stop_reason: stop } });
+
+test('only counts prompts you wrote yourself', () => {
+  const an = createAnalyzer();
+  an.addCodeEvent(user('u1', at(6, 1, 10), 'fix the login page please'));
+  an.addCodeEvent(user('u2', at(6, 1, 10, 1), 'This session is being continued from a previous conversation. ' + 'word '.repeat(2000), { isCompactSummary: true, isVisibleInTranscriptOnly: true }));
+  an.addCodeEvent(user('u3', at(6, 1, 10, 2), 'Reply with only the word ok.', { promptSource: 'sdk', turnOrigin: 'sdk' }));
+  an.addCodeEvent(user('u4', at(6, 1, 10, 3), '<scheduled-task name="x">do it</scheduled-task>', { promptSource: 'system', turnOrigin: 'scheduled', origin: { kind: 'task-notification' } }));
+  an.addCodeEvent(user('u5', at(6, 1, 10, 4), 'Background (from the session that started this one): done', { turnOrigin: 'host_synthetic' }));
+  an.addCodeEvent(user('u6', at(6, 1, 10, 5), [{ type: 'text', text: '<system-reminder>notes</system-reminder>\nthanks, ship it' }], { turnOrigin: 'human', origin: { kind: 'human' } }));
+  an.addCodeEvent(user('u7', at(6, 1, 10, 6), '\n\n<pasted_content id="ab12">Error: cannot read x of undefined</pasted_content id="ab12">\n'));
+  const s = an.finish({ year: 2026 });
+  assert.equal(s.totals.prompts, 3, 'yours, the one after a system note, and the pasted one');
+  assert.ok(s.totals.promptWords < 30, 'the compaction summary is not your writing');
+  assert.equal(s.phrases.thanks, 1);
+});
+
+test('a reply is the message that ends Claude\'s turn, not every tool step', () => {
+  const an = createAnalyzer();
+  an.addCodeEvent(user('u1', at(6, 2, 9), 'build it'));
+  for (let i = 0; i < 5; i++) an.addCodeEvent(asst(`a${i}`, at(6, 2, 9, i + 1), `m${i}`, [{ type: 'tool_use', name: 'Bash', input: { command: 'ls' } }], 'tool_use'));
+  an.addCodeEvent(asst('a9', at(6, 2, 9, 7), 'm9', [{ type: 'text', text: 'Done.' }], 'end_turn'));
+  an.addCodeEvent(asst('a10', at(6, 2, 9, 7), 'm9', [{ type: 'text', text: 'Same message, next line.' }], 'end_turn'));
+  const s = an.finish({ year: 2026 });
+  assert.equal(s.totals.replies, 1);
+  assert.equal(s.totals.toolCalls, 5);
+});
+
+test('the longest session is the longest unbroken sitting', () => {
+  const an = createAnalyzer();
+  // 30 minutes on day one, then the same session resumed 2 hours later for 50 minutes.
+  for (let m = 0; m <= 30; m += 10) an.addCodeEvent(user(`d1-${m}`, at(6, 3, 9, m), 'next step'));
+  for (let m = 0; m <= 50; m += 10) an.addCodeEvent(user(`d2-${m}`, at(6, 3, 12, m), 'keep going'));
+  const s = an.finish({ year: 2026 });
+  assert.equal(s.longestSession.minutes, 50);
+  assert.equal(s.longestSession.totalMinutes, 80);
+});
+
+test('lines of code count what changed, and skip Claude\'s scratch files', () => {
+  assert.deepEqual(lineDiff('a\nb\nc', 'a\nB\nc'), { added: 1, removed: 1 });
+  assert.deepEqual(lineDiff('', 'a\nb'), { added: 2, removed: 0 });
+  assert.ok(isScratchPath('C:\\Users\\me\\AppData\\Local\\Temp\\claude\\s\\scratchpad\\probe.mjs'));
+  assert.ok(!isScratchPath('/home/me/code/app/main.py'));
+  const an = createAnalyzer();
+  an.addCodeEvent(user('u1', at(6, 4, 9), 'write it'));
+  const ten = Array.from({ length: 10 }, (_, i) => `line ${i}`).join('\n');
+  const tool = (uuid, name, input) => an.addCodeEvent(asst(uuid, at(6, 4, 9, 1), uuid, [{ type: 'tool_use', name, input }], 'tool_use'));
+  tool('w1', 'Write', { file_path: '/home/me/code/app/a.py', content: ten });
+  tool('w2', 'Write', { file_path: '/home/me/code/app/a.py', content: ten.replace('line 3', 'line three') });
+  tool('e1', 'Edit', { file_path: '/home/me/code/app/a.py', old_string: 'line 4\nline 5', new_string: 'line 4\nline five' });
+  tool('w3', 'Write', { file_path: '/tmp/claude/scratch.py', content: ten });
+  const s = an.finish({ year: 2026 });
+  assert.equal(s.totals.linesAdded, 12, '10 new, then 1 changed line, then 1 edited line');
+  assert.equal(s.totals.linesRemoved, 2);
+});
+
+test('the desktop app\'s scratch folders are not projects', () => {
+  const an = createAnalyzer();
+  an.addCodeEvent(user('u1', at(6, 5, 9), 'hello', { cwd: 'C:\\Users\\me\\AppData\\Local\\Claude-Data\\x\\scratch-workspaces\\a\\b\\scratch-2026-06-05-ab12cd' }));
+  assert.equal(an.finish({ year: 2026 }).projects.length, 0);
+});
