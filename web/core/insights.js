@@ -45,7 +45,38 @@ export const PERSONAS = {
     line: "You didn't just chat. You shipped. Somewhere a deploy button is asking for a day off.",
     sigil: 'stack',
   },
+  early: {
+    name: 'The Sunrise Shipper',
+    line: 'While the world hit snooze, you were already three prompts deep. Coffee in one hand, context in the other.',
+    sigil: 'sun',
+  },
+  weekend: {
+    name: 'The Weekend Warrior',
+    line: "Monday to Friday is for other people. Saturday is when the real work happens, and you've got the commits to prove it.",
+    sigil: 'flag',
+  },
+  monk: {
+    name: 'The Deep-Focus Monk',
+    line: "Your sessions don't end, they conclude. Long, quiet, unbroken stretches of actually getting somewhere.",
+    sigil: 'hourglass',
+  },
+  editor: {
+    name: 'The Ruthless Editor',
+    line: 'You delete with conviction. Every line that survived your year had to earn its place.',
+    sigil: 'scissors',
+  },
+  ringleader: {
+    name: 'The Ringleader',
+    line: "Why ask one Claude when you can send a whole team? You don't prompt, you conduct.",
+    sigil: 'nodes',
+  },
+  polymath: {
+    name: 'The Polymath',
+    line: 'Code on Monday, cooking on Tuesday, philosophy by Thursday. Claude never knew what was coming next, and loved it.',
+    sigil: 'prism',
+  },
 };
+
 
 function persona(s) {
   const n = Math.max(1, s.totals.prompts);
@@ -53,6 +84,12 @@ function persona(s) {
   const night = [22, 23, 0, 1, 2, 3, 4].reduce((a, i) => a + h[i], 0) / n;
   const p = s.phrases;
   const learning = s.genres.find((g) => g.id === 'learning')?.share || 0;
+  const w = s.time.weekdays || [];
+  const weekendShare = ((w[0] || 0) + (w[6] || 0)) / n;
+  const early = [5, 6, 7, 8, 9].reduce((a, i) => a + h[i], 0) / n;
+  const avgSession = s.totals.activeMinutes / Math.max(1, s.totals.sessions);
+  const t = s.totals;
+  const spread = s.genres.filter((g) => g.share >= 0.08).length;
   const scores = {
     owl: night * 3.2,
     diplomat: ((p.please + p.thanks) / n) * 2.4,
@@ -61,10 +98,17 @@ function persona(s) {
     chaos: ((s.totals.interrupts + p.wait + p.actually + p.no + p.shouting + p.spicy + p.stillBroken) / n) * 3.2,
     curious: (p.questions / n) * 1.0 + learning * 0.9,
     builder: s.sources.code ? Math.min(s.totals.linesAdded / 60000, 1) + Math.min(s.totals.toolCalls / n / 40, 0.3) : 0,
+    early: early * 3.4,
+    weekend: Math.max(0, weekendShare - 2 / 7) * 5,
+    monk: avgSession >= 35 && s.totals.sessions >= 5 ? Math.min(avgSession / 70, 1.5) : 0,
+    editor: t.linesAdded > 2000 ? Math.min((t.linesRemoved / t.linesAdded) * 1.6, 1.6) : 0,
+    ringleader: n >= 50 && (t.agents || 0) >= 20 ? Math.min(Math.max(0, (t.agents || 0) / n - 0.1) * 4, 1.4) : 0,
+    polymath: spread >= 4 ? (spread - 2.5) * 0.4 : 0,
   };
   const ranked = Object.entries(scores).sort((a, b) => b[1] - a[1]);
   const id = ranked[0][0];
-  return { id, ...PERSONAS[id], runnerUp: ranked[1][0], scores };
+  const runnerUp = ranked[1] && ranked[1][1] > 0 ? ranked[1][0] : null;
+  return { id, ...PERSONAS[id], runnerUp, rising: runnerUp ? PERSONAS[runnerUp].name : null, scores, metrics: { night, early, weekendShare, avgSession, spread } };
 }
 
 function promptAge(s) {
@@ -205,6 +249,12 @@ function book(s, personaId) {
     chaos: 'A twisty comedy of errors (and interruptions)',
     curious: 'A coming-of-age story, mostly questions',
     builder: 'A blockbuster about shipping on time',
+    early: 'A bright, early-rising feel-good story',
+    weekend: 'A Saturday-night page-turner',
+    monk: 'A slow-burning, deeply focused epic',
+    editor: 'A lean, tightly edited thriller',
+    ringleader: 'An ensemble cast with a brilliant director',
+    polymath: 'An anthology. Every chapter a new genre.',
   }[personaId];
   const reviews = [
     '"Couldn\'t put it down. Kept typing." — You',
@@ -216,7 +266,22 @@ function book(s, personaId) {
   return { title, tagline, chapters, review: pick(reviews, title), genre: s.genres[0]?.name || 'Experimental Noise' };
 }
 
+// A short code that's unique to this exact year of data, like an edition number.
+function signature(s) {
+  const key = [s.year, s.user?.name, s.totals.prompts, s.totals.sessions, s.totals.activeMinutes, s.time.hours.join('.'), s.time.months.join('.')].join('|');
+  const a = hash(key).toString(16).toUpperCase().padStart(8, '0');
+  const b = hash(key + '✦').toString(16).toUpperCase().padStart(8, '0');
+  return { id: `${a.slice(0, 4)}-${b.slice(0, 4)}`, seed: hash(key) };
+}
+
 export function buildInsights(stats) {
   const p = persona(stats);
-  return { persona: p, promptAge: promptAge(stats), place: place(stats), book: book(stats, p.id) };
+  return { persona: p, promptAge: promptAge(stats), place: place(stats), book: book(stats, p.id), signature: signature(stats) };
+}
+
+// Picks one of several ways to say something, the same way every time for the same person,
+// so two people with similar numbers still get stories that read differently.
+export function voice(stats) {
+  const base = `${stats.user?.name || ''}|${stats.totals.prompts}|${stats.totals.sessions}|${stats.year}`;
+  return (key, options) => options[hash(`${base}|${key}`) % options.length];
 }

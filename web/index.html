@@ -119,13 +119,15 @@
         <div class="chrome-row">
           <span class="chrome-brand"><span data-mascot="mini"></span>Claude Wrapped <b id="chrome-year">'26</b></span>
           <div class="chrome-btns">
-            <button type="button" class="ic" id="btn-pause" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></button>
+            <button type="button" class="ic ic-pause" id="btn-pause" aria-label="Pause" aria-pressed="false">
+              <span class="pp" aria-hidden="true"><svg class="pp-pause" viewBox="0 0 24 24"><rect x="6.5" y="5" width="3.6" height="14" rx="1.6" fill="currentColor"/><rect x="13.9" y="5" width="3.6" height="14" rx="1.6" fill="currentColor"/></svg><svg class="pp-play" viewBox="0 0 24 24"><path d="M8.2 5.6c0-1 1.1-1.6 2-1.1l9.1 5.9c.8.5.8 1.7 0 2.2l-9.1 5.9c-.9.5-2-.1-2-1.1z" fill="currentColor"/></svg></span>
+              <span class="ic-label">Paused</span>
+            </button>
             <button type="button" class="ic" id="btn-sound" aria-label="Mute"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path class="wave" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg></button>
             <button type="button" class="ic" id="btn-close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button>
           </div>
         </div>
       </div>
-      <div class="paused-pill" id="paused-pill">Paused</div>
       <div class="tap-hint" id="tap-hint"><span>Tap to continue</span></div>
     </div>
     <p class="kbd-hint">← → to navigate · space to pause · M to mute</p>

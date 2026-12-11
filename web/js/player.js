@@ -153,17 +153,25 @@ export class Player {
     return this.userPaused || this.holdPaused || document.hidden;
   }
 
+  // Two kinds of pause: the button / space bar ("user"), which turns the button into a
+  // "Paused" pill in the corner, and press-and-hold ("hold"), which tucks the chrome away
+  // so you can look at the slide undisturbed.
   setPaused(kind, on) {
     this[kind] = on;
     this.stage.classList.toggle('paused', this.userPaused || this.holdPaused);
-    this.pausedBtn?.setAttribute('aria-label', this.userPaused ? 'Play' : 'Pause');
-    if (this.pausedBtn) this.pausedBtn.innerHTML = this.userPaused
-      ? '<svg viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z" fill="currentColor"/></svg>'
-      : '<svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>';
+    this.stage.classList.toggle('user-paused', this.userPaused);
+    this.stage.classList.toggle('holding', this.holdPaused && !this.userPaused);
+    const b = this.pausedBtn;
+    if (b) {
+      b.classList.toggle('is-paused', this.userPaused);
+      b.setAttribute('aria-label', this.userPaused ? 'Paused. Resume' : 'Pause');
+      b.setAttribute('aria-pressed', String(this.userPaused));
+    }
   }
 
   go(i, { dir = 1, x = 50, y = 50 } = {}) {
     if (i < 0 || i >= this.slides.length) return;
+    if (this.userPaused) this.setPaused('userPaused', false);
     this.finishTransition();
     const def = this.slides[i];
     const old = this.current;
@@ -272,6 +280,14 @@ export class Player {
     st.addEventListener('pointercancel', release, { signal });
     st.addEventListener('pointerleave', release, { signal });
     st.addEventListener('contextmenu', (e) => e.preventDefault(), { signal });
+    if (matchMedia('(hover: hover) and (pointer: fine)').matches && !reduceMotion()) {
+      st.addEventListener('pointermove', (e) => {
+        const r = st.getBoundingClientRect();
+        st.style.setProperty('--mx', (((e.clientX - r.left) / r.width) * 2 - 1).toFixed(3));
+        st.style.setProperty('--my', (((e.clientY - r.top) / r.height) * 2 - 1).toFixed(3));
+      }, { signal });
+      st.addEventListener('pointerleave', () => { st.style.setProperty('--mx', 0); st.style.setProperty('--my', 0); }, { signal });
+    }
 
     this.onKey = (e) => {
       if (!this.running || e.target.closest?.('input, textarea')) return;

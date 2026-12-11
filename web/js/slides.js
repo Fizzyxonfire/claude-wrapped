@@ -1,6 +1,7 @@
 // Every story in the Wrapped. Each slide returns markup plus an optional enter()
 // hook for JS-driven motion. Slides that don't fit the data return null.
 import { FIRST_PROMPT_CHARS } from '../core/analyzer.js';
+import { voice } from '../core/insights.js';
 import { esc, fmt, compact, plural, chars, fitWords, wholeSentences, shorten, lines, countUp, typewriter, confetti, sparkles, ringText, rng, hourLabel, dateLabel, MONTHS, DAYS, mascotSVG } from './fx.js';
 
 // "an 8-chapter", "an 11-chapter", "a 12-chapter"
@@ -16,6 +17,12 @@ export const GENRE_COLORS = {
 };
 const PERSONA_THEME = {
   owl: { bg: C.night, fg: C.cream, ac: C.lilac, ac2: C.butter },
+  early: { bg: C.paper, fg: C.ink, ac: C.coral, ac2: C.butter },
+  weekend: { bg: C.lilac, fg: C.ink, ac: C.cream, ac2: C.coral },
+  monk: { bg: C.forest, fg: C.cream, ac: C.mint, ac2: C.butter },
+  editor: { bg: C.wine, fg: C.cream, ac: C.pink, ac2: C.butter },
+  ringleader: { bg: C.plum, fg: C.cream, ac: C.pink, ac2: C.lime },
+  polymath: { bg: C.ink, fg: C.cream, ac: C.butter, ac2: C.lilac },
   diplomat: { bg: C.pink, fg: C.ink, ac: C.cream, ac2: C.butter },
   speedrunner: { bg: C.lime, fg: C.ink, ac: C.coral, ac2: C.ink },
   architect: { bg: C.sky, fg: C.ink, ac: C.cream, ac2: C.coral },
@@ -38,18 +45,21 @@ export function buildSlides(s, opts = {}) {
   const code = s.sources.code;
   const list = [];
   const add = (slide) => slide && list.push(slide);
+  const v = voice(s);
+  const dayDate = (i) => { const [sy, sm, sd] = s.time.heat.start.split('-').map(Number); return new Date(sy, sm - 1, sd + i); };
+  const longDate = (d) => d.toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
 
   // 1 ─ Hello ───────────────────────────────────────────────────────────────
   add({
     id: 'hello', duration: 6500, transition: 'iris',
     theme: theme(C.ink, C.cream, C.coral, C.butter, { amb: C.coral }),
     html: () => `
-      <div class="slide-bg"><div class="halo"></div>${ringText(`CLAUDE WRAPPED • ${y} • YOUR YEAR IN PROMPTS • `)}${sparkles(7, 3, [6, 14, 94, 92])}</div>
+      <div class="slide-bg"><div class="hello-sig">${signatureSVG(s)}</div><div class="halo"></div>${ringText(`CLAUDE WRAPPED • ${y} • YOUR YEAR IN PROMPTS • `)}${sparkles(7, 3, [6, 14, 94, 92])}</div>
       <div class="slide-body center s-hello">
         <div class="hello-mascot pop" style="--d:150">${mascotSVG()}</div>
         <h1 class="h-xl" style="${(name || 'you').length > 7 ? 'font-size:15cqw' : ''}">${chars(`Hey ${name || 'you'}.`, { d: 380, st: 55 })}</h1>
-        <p class="lead rv" style="--d:1250">${y} was a big year for the two of us.</p>
-        <p class="lead serif rv" style="--d:1700;font-size:6.4cqw;margin-top:3cqw">Let's unwrap it.</p>
+        <p class="lead rv" style="--d:1250">${esc(v('hello', [`${y} was a big year for the two of us.`, `We had quite the ${y}, you and me.`, `You kept me busy in ${y}. In the best way.`, `${y}: a lot happened. Most of it in a chat box.`]))}</p>
+        <p class="lead serif rv" style="--d:1700;font-size:6.4cqw;margin-top:3cqw">${esc(v('hello2', ["Let's unwrap it.", 'Ready? Here we go.', 'Shall we?', 'Get comfortable. This is a good one.']))}</p>
       </div>`,
     // A long name gets a smaller heading instead of spilling off the edge.
     enter: (el) => fitWords(el.querySelector('.h-xl')),
@@ -118,7 +128,7 @@ export function buildSlides(s, opts = {}) {
     const drops = Array.from({ length: 16 }, () => `<i style="left:${r() * 90}%;--w:${12 + r() * 16}cqw;--t:${5 + r() * 5}s;--dl:-${r() * 8}s;--r:${(r() - 0.5) * 50}deg;--c:${pick([C.cream, C.ink, C.coral, C.butter], Math.floor(r() * 4))}"></i>`).join('');
     const after = code && t.toolCalls
       ? `Claude answered with ${fmt(t.toolCalls)} tool calls and ${fmt(t.replyWords)} words. Thorough, that one.`
-      : `Claude replied ${fmt(t.replies)} times. It's a bit of a talker.`;
+      : v('replies', [`Claude replied ${fmt(t.replies)} times. It's a bit of a talker.`, `Claude wrote back ${fmt(t.replies)} times. Never once left you on read.`, `${fmt(t.replies)} replies later, it's still not tired of you.`]);
     add({
       id: 'prompts', duration: 8500, transition: 'wipe-up',
       theme: theme(C.lilac, C.ink, C.coral, C.butter),
@@ -203,9 +213,55 @@ export function buildSlides(s, opts = {}) {
           <div class="months">${m.map((v, i) => `<div class="m ${i === pk ? 'peak' : ''}"><div class="bar grow-y" style="--h:${Math.max(1.5, (v / max) * 100)}%;--d:${600 + i * 80}"></div><span class="lbl">${MONTHS[i][0]}</span></div>`).join('')}</div>
           <span class="peak-tag pop" style="--d:1800">${MONTHS[pk]}: ${plural(m[pk], 'prompt')}</span>
           <p class="lead rv" style="--d:2300">${gname ? `${MONTHS[pk]} was your <b>${esc(gname)}</b> era.` : `${MONTHS[pk]} was your month.`}</p>
-          <p class="small rv" style="--d:2800">Something happened in ${MONTHS[pk]}. We don't know what. We just know you needed Claude for it.</p>
+          <p class="small rv" style="--d:2800">${esc(v('month', [
+            `Something happened in ${MONTHS[pk]}. We don't know what. We just know you needed Claude for it.`,
+            `${MONTHS[pk]} hit different. Whatever you were working on, you were working on it a lot.`,
+            `If ${MONTHS[pk]} had a soundtrack, it would be your keyboard.`,
+            `${MONTHS[pk]}: peak you. The rest of the year was just warming up (or cooling down).`,
+          ]))}</p>
         </div>`,
     });
+  }
+
+  // 7b ─ The longest break (only if you actually took one) ───────────────────
+  {
+    const days = s.time.heat.days;
+    let gap = null;
+    let lastOn = -1;
+    days.forEach((n, i) => {
+      if (!n) return;
+      if (lastOn >= 0 && i - lastOn - 1 > (gap?.len || 0)) gap = { len: i - lastOn - 1, from: lastOn + 1, to: i };
+      lastOn = i;
+    });
+    if (gap && gap.len >= 10 && t.activeDays >= 8) {
+      const total = days.length;
+      const ticks = days.map((n) => `<i style="--o:${n ? Math.min(1, 0.35 + n / 40) : 0.08}"></i>`).join('');
+      const [h1, h2] = v('gapTitle', [['The great', 'escape.'], ['You went', 'quiet.'], ['Gone, but', 'not forgotten.'], ['The', 'intermission.']]);
+      add({
+        id: 'gap', duration: 9000, transition: 'slide',
+        theme: theme(C.night, C.cream, C.lilac, C.butter, { amb: '#3b2f8f' }),
+        html: () => `
+          <div class="slide-bg">${sparkles(6, 17)}</div>
+          <div class="slide-body s-gap">
+            <p class="kicker rv" style="--d:100">The longest break</p>
+            <h2 class="h-lg">${lines([h1, h2], 200)}</h2>
+            <div class="gap-line rv" style="--d:600">
+              <div class="gap-ticks">${ticks}</div>
+              <div class="gap-mark" style="left:${(gap.from / total) * 100}%;width:${Math.max(2, (gap.len / total) * 100)}%"><span>${plural(gap.len, 'day')}</span></div>
+              <div class="gap-months">${MONTHS.map((m) => `<span>${m[0]}</span>`).join('')}</div>
+            </div>
+            <p class="big-num pop" style="--d:1100"><span class="cu">0</span><span class="unit"> days</span></p>
+            <p class="lead rv" style="--d:1700">without a single prompt, from ${esc(longDate(dayDate(gap.from)))} to ${esc(longDate(dayDate(gap.to - 1)))}.</p>
+            <p class="small rv" style="--d:2400">${esc(v('gap', [
+              "Then you came back like nothing happened. Claude didn't ask questions.",
+              'Vacation? A really good book? Claude was just happy to see you again.',
+              'Every great series has a mid-season break. Yours had a strong return.',
+              `You came back on ${longDate(dayDate(gap.to))}. Claude had kept your seat warm.`,
+            ]))}</p>
+          </div>`,
+        enter: (el) => countUp(el.querySelector('.cu'), gap.len, { dur: 1300, delay: 1150 }),
+      });
+    }
   }
 
   // 8 ─ Clock ────────────────────────────────────────────────────────────────
@@ -250,6 +306,30 @@ export function buildSlides(s, opts = {}) {
     });
   }
 
+  // 8b ─ Weekly rhythm ───────────────────────────────────────────────────────
+  if (t.prompts >= 30) {
+    const w = s.time.weekdays;
+    const order = [1, 2, 3, 4, 5, 6, 0];
+    const max = Math.max(...w, 1);
+    const weekend = pctOf(w[0] + w[6], t.prompts);
+    const [h1, h2] = weekend >= 38 ? ['Weekend', 'warrior.'] : weekend <= 12 ? ['Strictly', 'business hours.'] : w[1] === max ? ['Mondays?', 'Love them.'] : w[5] === max ? ['Fridays are', 'for shipping.'] : ['Every day', 'is a good day.'];
+    const quip = weekend >= 38 ? v('wk', ['Saturdays are for side projects. Everyone knows that.', 'Other people brunch. You build.'])
+      : weekend <= 12 ? v('wk', ['Weekends are sacred. Claude respects the boundary.', 'You log off on Friday and actually mean it. Teach us.'])
+      : v('wk', [`Your busiest day was ${DAYS[s.time.peakWeekday]}. Claude now has a favourite day too.`, `${DAYS[s.time.peakWeekday]} was the main event. The rest were the support act.`]);
+    add({
+      id: 'rhythm', duration: 8500, transition: 'wipe-up',
+      theme: theme(C.paper, C.ink, C.coral, C.lilac, { amb: C.butter }),
+      html: () => `
+        <div class="slide-body s-rhythm">
+          <p class="kicker rv" style="--d:100">Your weekly rhythm</p>
+          <h2 class="h-lg">${lines([h1, h2], 200)}</h2>
+          <div class="week">${order.map((d, i) => `<div class="wd ${d === 0 || d === 6 ? 'we' : ''} ${w[d] === max ? 'top' : ''}"><div class="col"><i class="grow-y" style="--h:${Math.max(4, (w[d] / max) * 100)}%;--d:${600 + i * 110}"></i></div><span>${DAYS[d].slice(0, 3)}</span></div>`).join('')}</div>
+          <p class="lead rv" style="--d:1700"><b class="hl">${weekend}%</b> of your prompts landed on a weekend.</p>
+          <p class="small rv" style="--d:2300">${esc(quip)}</p>
+        </div>`,
+    });
+  }
+
   // 9 ─ Calendar, streak and busiest day ─────────────────────────────────────
   {
     const st = s.time.streak;
@@ -285,6 +365,35 @@ export function buildSlides(s, opts = {}) {
             <div class="stat rv" style="--d:2600"><b>${fmt(t.activeDays)}</b><span>days you showed up this year. Claude noticed every one.</span></div>
           </div>
         </div>`,
+    });
+  }
+
+  // 9b ─ The marathon (longest session) ──────────────────────────────────────
+  if (s.longestSession && s.longestSession.minutes >= 40) {
+    const ls = s.longestSession;
+    const hh = Math.floor(ls.minutes / 60), mm = ls.minutes % 60;
+    const frac = Math.min(1, ls.minutes / 480);
+    const ticks = Array.from({ length: 60 }, (_, i) => { const a = (i * 6 - 90) * Math.PI / 180; const r0 = i % 5 ? 45.5 : 44; return `<line x1="${(50 + Math.cos(a) * r0).toFixed(2)}" y1="${(50 + Math.sin(a) * r0).toFixed(2)}" x2="${(50 + Math.cos(a) * 47.5).toFixed(2)}" y2="${(50 + Math.sin(a) * 47.5).toFixed(2)}" stroke="currentColor" stroke-width="${i % 5 ? 0.5 : 0.9}" opacity="${i % 5 ? 0.35 : 0.7}"/>`; }).join('');
+    const quip = ls.minutes < 90 ? v('mara', ['Short by marathon standards. Long by meeting standards.', 'One sitting, zero distractions. Probably.'])
+      : ls.minutes < 180 ? v('mara', ["That's a feature film. You were the director.", 'Long enough for two coffees and a breakthrough.'])
+      : ls.minutes < 360 ? v('mara', ['Longer than most flights to Europe. Less legroom.', 'Somewhere around hour three, it all clicked. Right?'])
+      : v('mara', ["That's a full workday. In one sitting. Please drink some water.", 'Legends say you are still in that session.']);
+    add({
+      id: 'marathon', duration: 9000, transition: 'zoom',
+      theme: theme(C.ink, C.cream, C.butter, C.coral, { amb: C.butter }),
+      html: () => `
+        <div class="slide-bg"><div class="halo" style="top:44%"></div></div>
+        <div class="slide-body center s-marathon">
+          <p class="kicker rv" style="--d:100">The marathon</p>
+          <h2 class="h-md rv" style="--d:200">Your longest session lasted</h2>
+          <div class="watch pop" style="--d:350">
+            <svg viewBox="0 0 100 100">${ticks}<circle cx="50" cy="50" r="39" fill="none" stroke="currentColor" stroke-opacity=".1" stroke-width="5"/><circle class="arc" cx="50" cy="50" r="39" fill="none" stroke="var(--ac)" stroke-width="5" stroke-linecap="round" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100" transform="rotate(-90 50 50)"/></svg>
+            <div class="watch-in"><b>${hh ? `${hh}<small>h</small> ` : ''}${mm}<small>m</small></b><span>one sitting</span></div>
+          </div>
+          <p class="lead rv" style="--d:1500">on <b>${esc(trunc(ls.title, 48))}</b>.</p>
+          <p class="small rv" style="--d:2100;max-width:30ch">${plural(ls.prompts, 'prompt')}. ${esc(quip)}</p>
+        </div>`,
+      enter: (el) => el.querySelector('.arc')?.animate([{ strokeDashoffset: 100 }, { strokeDashoffset: 100 - frac * 100 }], { duration: 2200, delay: 600, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'forwards' }),
     });
   }
 
@@ -452,6 +561,7 @@ export function buildSlides(s, opts = {}) {
           <h2 class="h-md rv" style="--d:700;margin-top:2cqw">lines of code for you.</h2>
           ${langs.length ? `<div class="lang-list">${langs.map((l, i) => `<div class="lang slide-l" style="--d:${1300 + i * 150}"><span>${esc(l.name)}</span><span class="meter"><i class="grow-x" style="--w:${(l.lines / max) * 100}%;--c:${lc[i]};--d:${1500 + i * 150}"></i></span><span class="v">${compact(l.lines).text}</span></div>`).join('')}</div>` : ''}
           <p class="small rv" style="--d:2600">At a respectable 50 lines an hour, that's ${fmt(workdays)} working days of typing. No snack breaks.</p>
+          ${t.linesRemoved > 500 ? `<p class="small rv" style="--d:3100">And ${fmt(t.linesRemoved)} lines deleted. ${esc(v('del', ['The best code is the code you removed.', 'Marie Kondo would be proud.', 'Less is more. You proved it.']))}</p>` : ''}
         </div>`,
       enter: (el) => countUp(el.querySelector('.cu'), t.linesAdded, { dur: 1900, delay: 400 }),
     });
@@ -843,6 +953,28 @@ export function buildSlides(s, opts = {}) {
     });
   }
 
+  // 22b ─ The latest line (the bookend to the opening line) ───────────────────
+  if (s.lastPrompt?.text && s.lastPrompt.ts !== s.firstPrompt?.ts) {
+    const d = new Date(s.lastPrompt.ts);
+    const text = wholeSentences(s.lastPrompt.text, { max: 160, hard: 240, cut: s.lastPrompt.text.length >= FIRST_PROMPT_CHARS });
+    const soFar = y === new Date().getFullYear();
+    add({
+      id: 'latest', duration: 8500, transition: 'blinds',
+      theme: theme(C.cream, C.ink, C.coral, C.lilac, { amb: C.butter }),
+      html: () => `
+        <div class="slide-bg"><div class="quote-mark blur-in" style="--d:100">”</div></div>
+        <div class="slide-body s-opening s-latest">
+          <p class="kicker rv" style="--d:200">${soFar ? 'The latest chapter' : 'The last line'}</p>
+          <h2 class="h-lg">${lines(soFar ? ['And the most', 'recent line…'] : ['And the', 'final word…'], 300)}</h2>
+          <p class="lead rv" style="--d:700">${esc(d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }))}.</p>
+          <div class="bubble rv" style="--d:900;${text.length > 130 ? 'font-size:4.25cqw' : ''}"><span class="tw"></span></div>
+          <div class="bubble-meta rv" style="--d:1000"><span>You → Claude</span><span>${s.lastPrompt.source === 'chat' ? 'claude.ai' : 'Claude Code'}</span></div>
+          <p class="lead serif rv" style="--d:3400;margin-top:auto;font-size:6cqw">${esc(soFar ? v('latest', ['To be continued…', 'The story is still being written.', "Whatever's next, Claude's ready."]) : v('latest', ['The end. (Of this volume.)', 'Fin.', 'Roll credits.']))}</p>
+        </div>`,
+      enter: (el) => typewriter(el.querySelector('.tw'), text, { delay: 1300, speed: Math.max(10, Math.min(30, 2000 / text.length)) }),
+    });
+  }
+
   // 23 ─ Persona reveal ─────────────────────────────────────────────────────
   if (ins?.persona) {
     const pe = ins.persona;
@@ -852,9 +984,15 @@ export function buildSlides(s, opts = {}) {
       owl: `${nightShare}% after 10 PM`, diplomat: `please ×${fmt(s.phrases.please)}`, speedrunner: `${pctOf(s.style.short6, t.prompts)}% of prompts ≤ 6 words`,
       architect: `~${t.medianPromptWords} words a prompt`, chaos: `“actually” ×${fmt(s.phrases.actually)}`, curious: `${fmt(s.phrases.questions)} question marks`,
       builder: `${compact(t.linesAdded).text} lines shipped`,
+      early: `${pctOf([5, 6, 7, 8, 9].reduce((a, i) => a + s.time.hours[i], 0), t.prompts)}% before 10 AM`,
+      weekend: `${pctOf(s.time.weekdays[0] + s.time.weekdays[6], t.prompts)}% on weekends`,
+      monk: `~${fmt(t.activeMinutes / Math.max(1, t.sessions))} min a session`,
+      editor: `${compact(t.linesRemoved).text} lines deleted`,
+      ringleader: `${fmt(t.agents)} sub-agents sent`,
+      polymath: `${s.genres.filter((g) => g.share >= 0.08).length} genres in rotation`,
     }[pe.id];
     const traits = [`Peak: ${hourLabel(s.time.peakHour)}`, s.genres[0]?.name, signature].filter(Boolean);
-    const pre = 'After all that, we know exactly who you are.'.split(' ');
+    const pre = v('pre', ['After all that, we know exactly who you are.', "We've seen the data. We know who you are.", 'One last thing. The big reveal.']).split(' ');
     add({
       id: 'persona', duration: 12000, transition: 'zoom',
       theme: { ...th, chrome: th.fg, amb: th.bg },
@@ -867,11 +1005,31 @@ export function buildSlides(s, opts = {}) {
           <div class="sigil pop" style="--d:3000">${sigilSVG(pe.sigil)}</div>
           <h2 class="persona-name">${lines(pe.name.split(' ').reduce((acc, w) => { const last = acc[acc.length - 1]; if (last && (last + ' ' + w).length <= 11) acc[acc.length - 1] = last + ' ' + w; else acc.push(w); return acc; }, []), 3200, 110)}</h2>
           <p class="persona-line rv" style="--d:3900">${esc(pe.line)}</p>
-          <div class="traits">${traits.map((x, i) => `<span class="pop" style="--d:${4500 + i * 160}">${esc(x)}</span>`).join('')}</div>
+          ${pe.rising ? `<p class="rising rv" style="--d:4300"><span>Rising</span>${esc(pe.rising)}</p>` : ''}
+          <div class="traits">${traits.map((x, i) => `<span class="pop" style="--d:${4700 + i * 160}">${esc(x)}</span>`).join('')}</div>
         </div>`,
       enter: (el, api) => {
         setTimeout(() => { if (el.isConnected) { confetti(el, { n: 110 }); api.audio?.sfx('reveal'); } }, 2950);
       },
+    });
+  }
+
+  // 23b ─ Your signature ─────────────────────────────────────────────────────
+  if (ins?.signature) {
+    const th = personaTheme(ins.persona?.id);
+    const dark = [C.night, C.forest, C.plum, C.wine, C.ink].includes(th.bg);
+    add({
+      id: 'signature', duration: 9500, transition: 'iris',
+      theme: theme(C.ink, C.cream, dark ? th.ac : th.bg, C.butter, { amb: dark ? th.ac : th.bg }),
+      html: () => `
+        <div class="slide-bg"><div class="halo" style="top:47%"></div></div>
+        <div class="slide-body center s-signature">
+          <p class="kicker rv" style="--d:100">Your signature</p>
+          <h2 class="h-lg">${lines(v('sig', [['No one else', 'had this year.'], ['One of one.', 'Literally.'], ['This is', 'your year, drawn.']]), 200)}</h2>
+          <div class="sig-big">${signatureSVG(s, { animate: true })}</div>
+          <p class="sig-id rv" style="--d:2600">No. ${esc(ins.signature.id)}</p>
+          <p class="small rv" style="--d:3000">24 petals for your hours · 12 arcs for your months · a dot for every day of ${y}.</p>
+        </div>`,
     });
   }
 
@@ -908,9 +1066,9 @@ export function buildSlides(s, opts = {}) {
               ${rows.map(([k, v]) => dots(k, v)).join('')}
               <hr/>
               <div class="row"><span>TOP GENRE</span><span>${esc(trunc(s.genres[0]?.name || '—', 22))}</span></div>
-              <div class="row total"><span>TOTAL</span><span>1 LEGENDARY YEAR</span></div>
+              <div class="row total"><span>TOTAL</span><span>${esc(v('total', ['1 LEGENDARY YEAR', '1 YEAR, NO NOTES', 'PRICELESS', '1 VERY GOOD YEAR']))}</span></div>
               <hr/>
-              <div class="ctr">THANK YOU FOR PROMPTING<br/>NO REFUNDS ON BUGS</div>
+              <div class="ctr">${esc(v('foot', ['THANK YOU FOR PROMPTING', 'COME BACK SOON', 'KEEP THE CHANGE (LOG)']))}<br/>NO REFUNDS ON BUGS</div>${ins?.signature ? `<div class="ctr">SIG ${esc(ins.signature.id)}</div>` : ''}
               <div class="barcode"></div>
             </div></div>
           </div>
@@ -934,8 +1092,9 @@ export function buildSlides(s, opts = {}) {
         <div class="slide-body s-summary">
           <div class="sum-card pop" style="--d:100">
             <div class="sc-bg"><i style="width:60cqw;height:60cqw;right:-20cqw;top:-20cqw;background:${th.bg === C.night ? C.lilac : th.bg}"></i><i style="width:40cqw;height:40cqw;left:-14cqw;bottom:10cqw;background:${C.coral}"></i></div>
-            <div class="sum-head"><span data-mascot="mini">${mascotSVG({ bob: false })}</span>Claude Wrapped ${y}</div>
-            <div class="sum-persona"><small>${esc(name ? `${name} is` : "I'm")}</small>${esc(pe?.name || 'One of a kind')}</div>
+            <div class="sum-head"><span data-mascot="mini">${mascotSVG({ bob: false })}</span>Claude Wrapped ${y}${ins?.signature ? `<span class="sum-no">No. ${esc(ins.signature.id)}</span>` : ''}</div>
+            <div class="sum-sig" aria-hidden="true">${signatureSVG(s)}</div>
+            <div class="sum-persona"><small>${esc(name ? `${name} is` : "I'm")}</small>${esc(pe?.name || 'One of a kind')}${pe?.rising ? `<em>${esc(pe.rising)} rising</em>` : ''}</div>
             <div class="sum-cols">
               <div><h5>${leftTitle}</h5><ol>${leftList.slice(0, 5).map((x) => `<li>${esc(trunc(x, 19))}</li>`).join('')}</ol></div>
               <div><h5>Top genres</h5><ol>${s.genres.slice(0, 5).map((g) => `<li>${esc(g.name)}</li>`).join('')}</ol></div>
@@ -952,7 +1111,7 @@ export function buildSlides(s, opts = {}) {
             <button type="button" data-act="share"><svg viewBox="0 0 24 24"><path d="M12 15V3m0 0-4 4m4-4 4 4M5 12v8h14v-8" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>Share</button>
             <button type="button" data-act="replay"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>Replay</button>
           </div>
-          <p class="sign-off rv" style="--d:1100">Thanks for a great year. Same time next year? — Claude</p>
+          <p class="sign-off rv" style="--d:1100">${esc(v('signoff', ['Thanks for a great year. Same time next year? — Claude', `Thanks for every prompt. See you in ${y + 1}. — Claude`, 'It was a pleasure. Truly. — Claude', "Can't wait to see what you make next. — Claude"]))}</p>
         </div>`,
       enter: (el, api) => {
         el.querySelector('.sum-actions')?.addEventListener('click', (e) => {
@@ -1011,6 +1170,34 @@ function sceneSVG(pl, seed) {
   return `<svg viewBox="0 0 200 120" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="sky${seed}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset=".6" stop-color="${b}"/><stop offset="1" stop-color="${c}"/></linearGradient></defs><rect width="200" height="120" fill="url(#sky${seed})"/>${stars}${orb}${land}</svg>`;
 }
 
+// A drawing of your year that no one else gets: 24 petals for your hours of the day,
+// 12 arcs for your months and a dot for every day. Shades of one colour only.
+export function signatureSVG(s, { animate = false } = {}) {
+  const h = s.time.hours, m = s.time.months, days = s.time.heat.days;
+  const hm = Math.max(...h, 1), mm = Math.max(...m, 1);
+  const nz = days.filter(Boolean).sort((a, b) => a - b);
+  const q = (p) => nz[Math.floor((nz.length - 1) * p)] || 1;
+  const lv = (x) => (!x ? 0.07 : x <= q(0.33) ? 0.35 : x <= q(0.66) ? 0.6 : 0.95);
+  const pk = s.time.peakHour;
+  const petals = h.map((x, i) => {
+    const len = 8 + (x / hm) * 38;
+    const wid = 2.2 + (x / hm) * 3.2;
+    const cy = 100 - 14 - len / 2;
+    return `<g transform="rotate(${i * 15} 100 100)"><ellipse class="sp" style="--i:${i}" cx="100" cy="${cy.toFixed(2)}" rx="${wid.toFixed(2)}" ry="${(len / 2).toFixed(2)}" fill="${i === pk ? 'var(--ac)' : 'currentColor'}" opacity="${i === pk ? 1 : (0.18 + (x / hm) * 0.6).toFixed(2)}"/></g>`;
+  }).join('');
+  const arc = (r, a0, a1) => {
+    const p = (a) => [100 + Math.cos(((a - 90) * Math.PI) / 180) * r, 100 + Math.sin(((a - 90) * Math.PI) / 180) * r];
+    const [x0, y0] = p(a0), [x1, y1] = p(a1);
+    return `M${x0.toFixed(2)} ${y0.toFixed(2)}A${r} ${r} 0 0 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;
+  };
+  const months = m.map((x, i) => `<path class="sm" style="--i:${i}" d="${arc(70, i * 30 + 2.5, i * 30 + 27.5)}" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="${(1.2 + (x / mm) * 4.2).toFixed(2)}" opacity="${(0.2 + (x / mm) * 0.75).toFixed(2)}"/>`).join('');
+  const dots = days.map((x, i) => {
+    const a = ((i / days.length) * 360 - 90) * (Math.PI / 180);
+    return `<circle class="sd" style="--i:${i}" cx="${(100 + Math.cos(a) * 84).toFixed(2)}" cy="${(100 + Math.sin(a) * 84).toFixed(2)}" r="${x ? 1.15 : 0.7}" fill="currentColor" opacity="${lv(x)}"/>`;
+  }).join('');
+  return `<svg class="sig${animate ? ' sig-anim' : ''}" viewBox="0 0 200 200"><g class="sig-days">${dots}</g><g class="sig-months">${months}</g><g class="sig-hours">${petals}</g><circle cx="100" cy="100" r="4" fill="var(--ac)"/><circle cx="100" cy="100" r="9" fill="none" stroke="currentColor" stroke-opacity=".35" stroke-width=".8"/></svg>`;
+}
+
 function sigilSVG(type) {
   const ring = '<g class="spin"><circle cx="50" cy="50" r="46" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="3 5"/></g><circle cx="50" cy="50" r="38" fill="var(--ac)" stroke="currentColor" stroke-width="2.4"/>';
   const g = {
@@ -1021,6 +1208,12 @@ function sigilSVG(type) {
     swirl: '<path d="M50 50m0-4a4 4 0 1 1-4 4 10 10 0 0 1 10-10 16 16 0 0 1 16 16 22 22 0 0 1-22 22 28 28 0 0 1-28-28" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/>',
     spark: '<path d="M42 40a9 9 0 1 1 13 8c-4 2-5 4-5 8" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"/><circle cx="50" cy="67" r="4" fill="currentColor"/>',
     stack: '<g fill="currentColor"><rect x="30" y="60" width="40" height="10" rx="3"/><rect x="34" y="47" width="32" height="10" rx="3"/><rect x="38" y="34" width="24" height="10" rx="3"/><path d="M50 18l5 9H45z"/></g>',
+    sun: '<g fill="currentColor"><path d="M28 62h44a22 22 0 0 0-44 0z"/><rect x="24" y="66" width="52" height="4" rx="2"/></g><g stroke="currentColor" stroke-width="4" stroke-linecap="round"><path d="M50 26v6M30 34l4 4M70 34l-4 4M22 50h5M78 50h-5"/></g>',
+    flag: '<g fill="currentColor"><rect x="32" y="22" width="5" height="56" rx="2.5"/><path d="M37 25c10-5 18 5 30 0v22c-12 5-20-5-30 0z"/></g>',
+    hourglass: '<path d="M34 24h32M34 76h32M37 24c0 16 26 16 26 26S37 60 37 76M63 24c0 16-26 16-26 26s26 10 26 26" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round"/><path d="M42 72c0-6 16-6 16 0z" fill="currentColor"/>',
+    scissors: '<g fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round"><circle cx="36" cy="66" r="8"/><circle cx="64" cy="66" r="8"/><path d="M41 60l25-36M59 60L34 24"/></g>',
+    nodes: '<g stroke="currentColor" stroke-width="3.5"><path d="M50 32L30 64M50 32l20 32M30 64h40" fill="none"/></g><g fill="currentColor"><circle cx="50" cy="30" r="8"/><circle cx="30" cy="66" r="7"/><circle cx="70" cy="66" r="7"/></g>',
+    prism: '<path d="M50 24L74 70H26z" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linejoin="round"/><g stroke="currentColor" stroke-width="3" stroke-linecap="round" opacity=".8"><path d="M14 52l24-2M62 46l22-8M63 52l22 0M62 58l22 8"/></g>',
   }[type] || '';
   return `<svg viewBox="0 0 100 100">${ring}${g}</svg>`;
 }

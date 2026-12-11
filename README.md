@@ -127,7 +127,7 @@ The **pop quiz** waits until you pick an answer. On the **last screen** you can:
 
 ## What's inside
 
-25 screens, with page transitions (iris, blinds, 3D flips, wipes), music that's generated live in your browser, and plenty of jokes at your expense:
+Up to 30 screens, with page transitions (iris, blinds, 3D flips, wipes), music that's generated live in your browser, and plenty of jokes at your expense:
 
 | | |
 |---|---|
@@ -136,6 +136,9 @@ The **pop quiz** waits until you pick an answer. On the **last screen** you can:
 | **The word count** | How many novels Claude wrote you, measured in copies of *The Great Gatsby* |
 | **Tokens** | Billions of them, and how many were Claude re-reading your code |
 | **Time machine** | Your year month by month, your peak hour and your longest streak |
+| **The longest break** | The stretch of days you didn't prompt at all, and your comeback |
+| **Weekly rhythm** | Which days you showed up, and whether you're a weekend warrior |
+| **The marathon** | Your longest session, on a stopwatch |
 | **Pop quiz** | Guess your #1 genre before it's revealed |
 | **Your genres** | Your chats sorted into genres like *Debug-core*, *Front-end Funk* and *Existential Jazz* |
 | **Claude Fest** | A festival poster headlined by your models, tools and languages |
@@ -146,10 +149,14 @@ The **pop quiz** waits until you pick an answer. On the **last screen** you can:
 | **Prompting age** | How old your prompts sound, with the evidence |
 | **Your Claude place** | A postcard from the city your prompts feel like |
 | **Your year as a book** | The novel your year would be (*Of Mice and Meshes*, anyone?) |
-| **Your persona** | One of 7, from *The 3 AM Wizard* to *The Lovable Chaos Agent* |
+| **The latest line** | Your most recent prompt, the bookend to your opening line |
+| **Your persona** | One of 13, from *The 3 AM Wizard* to *The Ruthless Editor*, plus a "rising sign" for your second-strongest trait |
+| **Your signature** | A drawing of your hours, months and days that's unique to you, with its own edition number |
 | **The receipt** | Your whole year, itemized |
 
-Some screens only appear when they fit your data. Someone who only uses claude.ai won't get a "lines of code" screen, for example.
+Some screens only appear when they fit your data. Someone who only uses claude.ai won't get a "lines of code" screen, for example, and you only get "The longest break" if you took one. Much of the wording also changes from person to person, so two Wrappeds rarely read the same.
+
+Press the pause button (or space) and it turns into a small "Paused" pill in the corner. Press and hold anywhere on the slide to pause and hide the controls while you look.
 
 ## Privacy
 
