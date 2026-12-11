@@ -217,6 +217,18 @@ Copy the `http://localhost:…` address the terminal printed into any browser. I
 </details>
 
 <details>
+<summary><b>"permission denied" or "address in use" on a port</b></summary>
+
+Some computers block certain ports. Windows often reserves whole ranges of them for Hyper-V, WSL or Docker, and that shows up as `listen EACCES: permission denied 127.0.0.1:4826`. Claude Wrapped now moves to a free port on its own, but you can also pick one yourself:
+
+```bash
+npx github:fizzyxonfire/claude-wrapped --port 8080
+```
+
+Or set `CLAUDE_WRAPPED_PORT=8080` in your environment. On Windows, `netsh interface ipv4 show excludedportrange protocol=tcp` lists the ports it has reserved.
+</details>
+
+<details>
 <summary><b>There's no sound</b></summary>
 
 Check the 🔊 button in the top corner (or press <kbd>M</kbd>) and your device volume. On iPhone, also flip the silent switch off.
@@ -238,7 +250,7 @@ Add any of these to the end of the command:
 | `--dir <path>` | Where your Claude Code history is (default: `~/.claude`, or `$CLAUDE_CONFIG_DIR`) |
 | `--year <yyyy>` | Which year to wrap (default: this year) |
 | `--name <name>` | What to call you (default: your computer's user name, or the name in your claude.ai export) |
-| `--port <n>` | Which local port to use (default: 4826; it tries the next ones if that's taken) |
+| `--port <n>` | Which local port to use (default: 4826, or `$CLAUDE_WRAPPED_PORT`). If it's taken or blocked, it tries the next few and then any free port. `0` means any free port |
 | `--no-open` | Don't open the browser automatically |
 | `--demo` | Ignore your data and play the demo |
 | `--json` | Print the raw stats as JSON and exit |

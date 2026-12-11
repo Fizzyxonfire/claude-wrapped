@@ -32,7 +32,8 @@ const HELP = `
     --dir <path>     Claude config dir to scan (default: ~/.claude, or $CLAUDE_CONFIG_DIR)
     --year <yyyy>    Which year to wrap (default: this year)
     --name <name>    What to call you
-    --port <n>       Local port (default: 4826)
+    --port <n>       Local port (default: 4826, or $CLAUDE_WRAPPED_PORT;
+                     0 lets your computer pick any free port)
     --no-open        Don't open the browser automatically
     --demo           Skip your data and play the demo
     --json           Print the stats as JSON and exit
@@ -40,8 +41,21 @@ const HELP = `
     -h, --help       Show this help
 `;
 
+const DEFAULT_PORT = 4826;
+
+function parsePort(value, from) {
+  const n = Number(value);
+  if (value === undefined || value === '' || !Number.isInteger(n) || n < 0 || n > 65535) {
+    console.error(`  ${pink('Invalid port')} from ${from}: ${value ?? '(missing)'}. Use a whole number from 0 to 65535 (0 = pick any free port).`);
+    process.exit(1);
+  }
+  return n;
+}
+
 function parseArgs(argv) {
-  const o = { dirs: [], chats: [], open: true, port: 4826 };
+  const envPort = process.env.CLAUDE_WRAPPED_PORT;
+  const o = { dirs: [], chats: [], open: true, port: DEFAULT_PORT };
+  if (envPort) o.port = parsePort(envPort, 'CLAUDE_WRAPPED_PORT');
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     const next = () => argv[++i];
@@ -51,7 +65,7 @@ function parseArgs(argv) {
     else if (a === '--dir') o.dirs.push(next());
     else if (a === '--year') o.year = Number(next());
     else if (a === '--name') o.name = next();
-    else if (a === '--port') o.port = Number(next());
+    else if (a === '--port' || a.startsWith('--port=')) o.port = parsePort(a === '--port' ? next() : a.slice('--port='.length), '--port');
     else if (a === '--no-open') o.open = false;
     else if (a === '--demo') o.demo = true;
     else if (a === '--json') o.json = true;
@@ -182,12 +196,35 @@ function serve(stats, port) {
     res.writeHead(200, { 'content-type': MIME[path.extname(file)] || 'application/octet-stream', 'cache-control': 'no-store' });
     fs.createReadStream(file).pipe(res);
   });
+  // EADDRINUSE: something else is on the port. EACCES: the OS won't let us bind it,
+  // which on Windows usually means Hyper-V / WSL / Docker reserved a whole range of ports
+  // (see `netsh interface ipv4 show excludedportrange protocol=tcp`). Try a few neighbours,
+  // then let the OS hand us any free port (port 0), which is never in a reserved range.
+  const RETRYABLE = new Set(['EADDRINUSE', 'EACCES']);
+  const candidates = port === 0 ? [0] : [...Array.from({ length: 10 }, (_, i) => port + i).filter((p) => p <= 65535), 0];
   return new Promise((resolve, reject) => {
-    const tryPort = (p, left) => {
-      server.once('error', (e) => (e.code === 'EADDRINUSE' && left > 0 ? tryPort(p + 1, left - 1) : reject(e)));
-      server.listen(p, '127.0.0.1', () => resolve({ server, port: p }));
+    const tryNext = (i, firstErr) => {
+      const p = candidates[i];
+      server.once('error', (e) => {
+        if (RETRYABLE.has(e.code) && i + 1 < candidates.length) return tryNext(i + 1, firstErr || e);
+        const err = firstErr || e;
+        err.message = `couldn't start the local server on port ${port} (${err.code}).\n  ` +
+          `Try another port, for example:  --port 8080` +
+          (process.platform === 'win32' && err.code === 'EACCES'
+            ? `\n  (Windows reserves some port ranges. See them with:  netsh interface ipv4 show excludedportrange protocol=tcp)`
+            : '');
+        reject(err);
+      });
+      server.listen(p, '127.0.0.1', () => {
+        const actual = server.address().port;
+        if (port !== 0 && actual !== port) {
+          const why = firstErr?.code === 'EACCES' ? 'is blocked on this computer' : 'is busy';
+          console.log(`  ${dim(`Port ${port} ${why}, so I'm using ${actual} instead (choose one with --port <n>).`)}`);
+        }
+        resolve({ server, port: actual });
+      });
     };
-    tryPort(port, 20);
+    tryNext(0, null);
   });
 }
 
