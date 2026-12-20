@@ -127,7 +127,7 @@ The **pop quiz** waits until you pick an answer. On the **last screen** you can:
 
 ## What's inside
 
-25 screens, with page transitions (iris, blinds, 3D flips, wipes), music that's generated live in your browser, and plenty of jokes at your expense:
+Up to 30 screens, with page transitions (iris, blinds, 3D flips, wipes), music that's generated live in your browser, and plenty of jokes at your expense:
 
 | | |
 |---|---|
@@ -136,6 +136,9 @@ The **pop quiz** waits until you pick an answer. On the **last screen** you can:
 | **The word count** | How many novels Claude wrote you, measured in copies of *The Great Gatsby* |
 | **Tokens** | Billions of them, and how many were Claude re-reading your code |
 | **Time machine** | Your year month by month, your peak hour and your longest streak |
+| **The longest break** | The stretch of days you didn't prompt at all, and your comeback |
+| **Weekly rhythm** | Which days you showed up, and whether you're a weekend warrior |
+| **The marathon** | Your longest session, on a stopwatch |
 | **Pop quiz** | Guess your #1 genre before it's revealed |
 | **Your genres** | Your chats sorted into genres like *Debug-core*, *Front-end Funk* and *Existential Jazz* |
 | **Claude Fest** | A festival poster headlined by your models, tools and languages |
@@ -146,10 +149,14 @@ The **pop quiz** waits until you pick an answer. On the **last screen** you can:
 | **Prompting age** | How old your prompts sound, with the evidence |
 | **Your Claude place** | A postcard from the city your prompts feel like |
 | **Your year as a book** | The novel your year would be (*Of Mice and Meshes*, anyone?) |
-| **Your persona** | One of 7, from *The 3 AM Wizard* to *The Lovable Chaos Agent* |
+| **The latest line** | Your most recent prompt, the bookend to your opening line |
+| **Your persona** | One of 13, from *The 3 AM Wizard* to *The Ruthless Editor*, plus a "rising sign" for your second-strongest trait |
+| **Your signature** | A drawing of your hours, months and days that's unique to you, with its own edition number |
 | **The receipt** | Your whole year, itemized |
 
-Some screens only appear when they fit your data. Someone who only uses claude.ai won't get a "lines of code" screen, for example.
+Some screens only appear when they fit your data. Someone who only uses claude.ai won't get a "lines of code" screen, for example, and you only get "The longest break" if you took one. Much of the wording also changes from person to person, so two Wrappeds rarely read the same.
+
+Press the pause button (or space) and it turns into a small "Paused" pill in the corner. Press and hold anywhere on the slide to pause and hide the controls while you look.
 
 ## Privacy
 
@@ -231,6 +238,18 @@ Copy the `http://localhost:…` address the terminal printed into any browser. I
 </details>
 
 <details>
+<summary><b>"permission denied" or "address in use" on a port</b></summary>
+
+Some computers block certain ports. Windows often reserves whole ranges of them for Hyper-V, WSL or Docker, and that shows up as `listen EACCES: permission denied 127.0.0.1:4826`. Claude Wrapped now moves to a free port on its own, but you can also pick one yourself:
+
+```bash
+npx github:fizzyxonfire/claude-wrapped --port 8080
+```
+
+Or set `CLAUDE_WRAPPED_PORT=8080` in your environment. On Windows, `netsh interface ipv4 show excludedportrange protocol=tcp` lists the ports it has reserved.
+</details>
+
+<details>
 <summary><b>There's no sound</b></summary>
 
 Check the 🔊 button in the top corner (or press <kbd>M</kbd>) and your device volume. On iPhone, also flip the silent switch off.
@@ -252,7 +271,7 @@ Add any of these to the end of the command:
 | `--dir <path>` | Where your Claude Code history is (default: `~/.claude`, or `$CLAUDE_CONFIG_DIR`) |
 | `--year <yyyy>` | Which year to wrap (default: this year) |
 | `--name <name>` | What to call you (default: your computer's user name, or the name in your claude.ai export) |
-| `--port <n>` | Which local port to use (default: 4826; it tries the next ones if that's taken) |
+| `--port <n>` | Which local port to use (default: 4826, or `$CLAUDE_WRAPPED_PORT`). If it's taken or blocked, it tries the next few and then any free port. `0` means any free port |
 | `--no-open` | Don't open the browser automatically |
 | `--demo` | Ignore your data and play the demo |
 | `--check` | Print a numbers-only report (no prompts, titles or names) to share when something looks wrong |

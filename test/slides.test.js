@@ -36,3 +36,30 @@ test('user text is escaped', async () => {
   const slides = buildSlides(an.finish({ year: 2026 }));
   for (const s of slides) assert.ok(!s.html().includes('<img src=x'), s.id);
 });
+
+test('personal slides only appear when the data supports them', async () => {
+  const { demo, chatOnly } = await datasets();
+  const ids = (st) => buildSlides(st).map((x) => x.id);
+  assert.ok(ids(demo).includes('signature'));
+  assert.ok(ids(demo).includes('marathon'));
+  const quiet = structuredClone(demo);
+  quiet.time.heat.days = quiet.time.heat.days.map((n, i) => (i > 40 && i < 80 ? 0 : n || 1));
+  assert.ok(ids(quiet).includes('gap'), 'a 39-day break gets its own slide');
+  const busy = structuredClone(demo);
+  busy.time.heat.days = busy.time.heat.days.map(() => 3);
+  assert.ok(!ids(busy).includes('gap'), 'no break, no slide');
+  assert.ok(!ids(chatOnly).includes('marathon') || chatOnly.longestSession.minutes >= 40);
+});
+
+test('two different people get different signatures and wording', async () => {
+  const { demo } = await datasets();
+  const other = buildDemoStats(2026);
+  other.user.name = 'Sam';
+  other.totals.prompts += 1;
+  const { buildInsights } = await import('../web/core/insights.js');
+  const a = buildInsights(demo).signature.id;
+  const b = buildInsights(other).signature.id;
+  assert.match(a, /^[0-9A-F]{4}-[0-9A-F]{4}$/);
+  assert.notEqual(a, b);
+  assert.equal(buildInsights(demo).signature.id, a, 'stable for the same data');
+});

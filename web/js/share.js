@@ -1,5 +1,5 @@
 // Renders the summary as a 1080×1920 story image you can save or share.
-import { personaTheme } from './slides.js';
+import { personaTheme, signatureSVG } from './slides.js';
 import { mascotSVG, fmt, compact, hourLabel, toast, shorten } from './fx.js';
 
 const W = 1080;
@@ -87,6 +87,11 @@ export async function renderCard(s) {
 
   const P = X + 72;
   const cream = '#fff8ec';
+  // Your signature, large and faint behind the persona.
+  const accent = ['#141210', '#15123a', '#0e3b2c', '#2c0f3d', '#5b1323'].includes(th.bg) ? th.ac : th.bg;
+  const sigSvg = signatureSVG(s).replace('<svg ', `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="800" style="color:${cream};" `).replaceAll('var(--ac)', accent);
+  const sig = await loadImg('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(sigSvg));
+  if (sig) { ctx.globalAlpha = 0.22; ctx.drawImage(sig, X + CW - 520, Y + 120, 640, 640); ctx.globalAlpha = 1; }
   // Header
   const m = await loadImg('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(mascotSVG({ bob: false }).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" ')));
   if (m) ctx.drawImage(m, P - 6, Y + 70, 104, 104);
@@ -94,6 +99,12 @@ export async function renderCard(s) {
   ctx.font = '700 30px "JetBrains Mono", monospace';
   setLS('5px');
   ctx.fillText(`CLAUDE WRAPPED ${s.year}`, P + 118, Y + 134);
+  if (s.insights?.signature) {
+    ctx.globalAlpha = 0.5;
+    ctx.font = '600 22px "JetBrains Mono", monospace';
+    ctx.fillText(`NO. ${s.insights.signature.id}`, P + 118, Y + 172);
+    ctx.globalAlpha = 1;
+  }
   setLS('0px');
 
   // Persona
@@ -109,6 +120,13 @@ export async function renderCard(s) {
   y += 128;
   for (const l of pl.slice(0, 3)) { ctx.fillText(l, P, y); y += 118; }
   setLS('0px');
+  if (pe?.rising) {
+    ctx.font = 'italic 400 50px "Instrument Serif", serif';
+    ctx.globalAlpha = 0.75;
+    ctx.fillText(`${pe.rising} rising`, P, y - 40);
+    ctx.globalAlpha = 1;
+    y += 30;
+  }
 
   // Columns
   y += 60;
