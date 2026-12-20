@@ -176,6 +176,10 @@ function ready(eyebrow) {
   $('ready-eyebrow').textContent = eyebrow;
   const nm = stats.user?.name;
   $('ready-title').textContent = `${nm ? nm + ', your' : 'Your'} ${stats.year} Wrapped is here.`;
+  // Anything the self-check wants you to know, like months Claude Code already deleted.
+  const note = $('ready-note');
+  note.textContent = stats.checks?.notes?.[0] || '';
+  note.hidden = !note.textContent;
 }
 
 $('gift').addEventListener('click', () => {

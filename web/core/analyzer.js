@@ -4,6 +4,7 @@
 
 import { classifyTopic, GENRES } from './topics.js';
 import { buildInsights } from './insights.js';
+import { checkStats } from './check.js';
 
 // How much of the year's first and last prompt to keep: enough for the slides to show whole sentences.
 export const FIRST_PROMPT_CHARS = 1000;
@@ -128,7 +129,7 @@ export function createAnalyzer() {
   const titles = new Map(); // sessionId -> { ai, custom }
   const seen = new Set(); // event uuids, so resumed/copied sessions aren't double counted
   const seenMsg = new Set(); // assistant message ids (one API message spans several JSONL lines)
-  const meta = { name: null, sources: { code: false, chat: false } };
+  const meta = { name: null, sources: { code: false, chat: false }, earliestCode: null };
 
   const bucketFor = (ts) => {
     const y = new Date(ts).getFullYear();
@@ -271,6 +272,8 @@ export function createAnalyzer() {
   function addCodeEvent(o, ctx = {}) {
     if (!o || typeof o !== 'object') return;
     meta.sources.code = true;
+    // The oldest Claude Code event of all, to spot history that Claude Code already deleted.
+    if (o.timestamp) { const ts = Date.parse(o.timestamp); if (ts && (!meta.earliestCode || ts < meta.earliestCode)) meta.earliestCode = ts; }
     switch (o.type) {
       case 'ai-title':
         if (o.sessionId && o.aiTitle) (titles.get(o.sessionId) || titles.set(o.sessionId, {}).get(o.sessionId)).ai = o.aiTitle;
@@ -406,7 +409,9 @@ export function createAnalyzer() {
     let year = Number(opts.year) || now.getFullYear();
     if (!withData.includes(year)) year = withData[withData.length - 1];
     const b = buckets.get(year);
-    return summarize(b, { year, yearsAvailable: withData, now, titles, meta });
+    const stats = summarize(b, { year, yearsAvailable: withData, now, titles, meta });
+    // Check the numbers before anyone sees them: repair what's wrong, hide what's empty.
+    return checkStats(stats, { now: now.getTime(), cleanupDays: opts.cleanupDays ?? null, firstStart: opts.firstStart ?? null, earliestCode: meta.earliestCode });
   }
 
   return { addCodeEvent, addChatConversation, setUserName, finish };

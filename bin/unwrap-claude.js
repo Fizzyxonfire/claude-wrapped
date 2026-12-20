@@ -10,6 +10,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createAnalyzer } from '../web/core/analyzer.js';
 import { ingestJsonl, ingestChatText, ingestUsersText, ingestZip, kindOf } from '../web/core/ingest.js';
+import { checkReport } from '../web/core/check.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const WEB = path.resolve(here, '..', 'web');
@@ -35,6 +36,7 @@ const HELP = `
     --port <n>       Local port (default: 4826)
     --no-open        Don't open the browser automatically
     --demo           Skip your data and play the demo
+    --check          Print a numbers-only report (no prompts or titles) to share when something looks wrong
     --json           Print the stats as JSON and exit
     --out <file>     Also save the stats JSON to a file
     -h, --help       Show this help
@@ -55,6 +57,7 @@ function parseArgs(argv) {
     else if (a === '--no-open') o.open = false;
     else if (a === '--demo') o.demo = true;
     else if (a === '--json') o.json = true;
+    else if (a === '--check') o.check = true;
     else if (a === '--out') o.out = next();
     else if (!a.startsWith('-') && fs.existsSync(a)) o.chats.push(a);
     else { console.error(`Unknown option: ${a}\n${HELP}`); process.exit(1); }
@@ -76,6 +79,25 @@ function claudeDirs(extra) {
     .map((d) => path.resolve(d.replace(/^~(?=$|[\\/])/, home)))
     .filter((d) => (seen.has(d) ? false : seen.add(d)))
     .filter((d) => fs.existsSync(path.join(d, 'projects')) || fs.existsSync(d));
+}
+
+// Claude Code deletes transcripts older than cleanupPeriodDays (30 unless changed in settings.json).
+function cleanupDays(dirs) {
+  for (const d of dirs) {
+    try {
+      const v = JSON.parse(fs.readFileSync(path.join(d, 'settings.json'), 'utf8')).cleanupPeriodDays;
+      if (Number.isFinite(v)) return v;
+    } catch { /* no settings file */ }
+  }
+  return null;
+}
+
+// When Claude Code was first started on this computer (~/.claude.json), to tell deleted history from a new user.
+function firstStart() {
+  try {
+    const t = Date.parse(JSON.parse(fs.readFileSync(path.join(os.homedir(), '.claude.json'), 'utf8')).firstStartTime);
+    return Number.isFinite(t) ? t : null;
+  } catch { return null; }
 }
 
 function findJsonl(dir) {
@@ -156,7 +178,7 @@ async function analyze(opts) {
   else {
     try { analyzer.setUserName(os.userInfo().username); } catch { /* no username available */ }
   }
-  return { stats: analyzer.finish({ year: opts.year }), files: files.length, dirs, totalBytes };
+  return { stats: analyzer.finish({ year: opts.year, cleanupDays: cleanupDays(dirs), firstStart: firstStart() }), files: files.length, dirs, totalBytes };
 }
 
 const MIME = {
@@ -213,7 +235,11 @@ async function main() {
     return;
   }
 
-  const { stats, files, dirs } = await analyze(opts);
+  const { stats, files, dirs, totalBytes } = await analyze(opts);
+  if (opts.check) {
+    console.log(checkReport(stats, { version: pkg.version, node: process.version, platform: process.platform, files, bytes: totalBytes }));
+    return;
+  }
   if (!stats) {
     console.error(`  ${pink('Hmm, no Claude history found.')}
   Looked in: ${dirs.length ? dirs.join(', ') : '~/.claude (not found)'}${files ? ` (${files} files, but nothing with prompts)` : ''}
@@ -234,6 +260,7 @@ async function main() {
   ${lime('✦')} top genre: ${bold(stats.genres[0]?.name || '—')}
   ${lime('✦')} you are… ${dim("(no spoilers, it's in the browser)")}
 `);
+  for (const n of stats.checks?.notes || []) console.log(`  ${pink(n)}\n`);
   const { port } = await serve(stats, opts.port);
   const url = `http://localhost:${port}/`;
   console.log(`  ${bold('Your Wrapped is ready →')} ${coral(url)}\n  ${dim('Press Ctrl+C when you are done.')}\n`);

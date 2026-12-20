@@ -205,6 +205,20 @@ If you only use claude.ai, you need an export instead: see [Option 2](#option-2-
 </details>
 
 <details>
+<summary><b>Some numbers look wrong, or show 0</b></summary>
+
+Claude Wrapped checks its own numbers before showing them. It compares figures that have to agree (for example, failed tool calls can't outnumber tool calls, and you can't have more active days than the year has had so far). It fixes what it can, and skips a slide rather than show you an empty or impossible number. The check is plain arithmetic: it takes milliseconds and runs on your computer.
+
+If something still looks off, run the same command with `--check` added:
+
+```bash
+npx github:fizzyxonfire/claude-wrapped --check
+```
+
+It prints a short report with numbers only: no prompts, no chat titles, no names. Paste it into a [GitHub issue](https://github.com/fizzyxonfire/claude-wrapped/issues) and say which screen looked wrong.
+</details>
+
+<details>
 <summary><b>My year looks shorter than it should</b></summary>
 
 Claude Wrapped can only count history that's still on your computer. By default, Claude Code deletes conversation transcripts after 30 days. To keep them longer, set `cleanupPeriodDays` in your Claude Code settings (`~/.claude/settings.json`). For claude.ai, request a new export so it includes your latest chats.
@@ -241,6 +255,7 @@ Add any of these to the end of the command:
 | `--port <n>` | Which local port to use (default: 4826; it tries the next ones if that's taken) |
 | `--no-open` | Don't open the browser automatically |
 | `--demo` | Ignore your data and play the demo |
+| `--check` | Print a numbers-only report (no prompts, titles or names) to share when something looks wrong |
 | `--json` | Print the raw stats as JSON and exit |
 | `--out <file>` | Also save the raw stats to a JSON file |
 | `--help` | Show all of this in the terminal |
@@ -253,6 +268,7 @@ Example: `npx github:fizzyxonfire/claude-wrapped --name Sam --year 2026`
 bin/unwrap-claude.js   The terminal command: finds your history, analyzes it, serves the page locally
 web/core/              The analysis. No dependencies; runs in Node, browsers and web workers
   analyzer.js          Turns history into per-year stats
+  check.js             Checks those stats add up before any slide shows them
   ingest.js            Reads Claude Code .jsonl files, claude.ai .json files and .zip exports
   zip.js               A tiny ZIP reader
   topics.js            Sorts conversations into genres

@@ -37,7 +37,9 @@ export function buildSlides(s, opts = {}) {
   const ins = s.insights;
   const code = s.sources.code;
   const list = [];
-  const add = (slide) => slide && list.push(slide);
+  // The self-check (core/check.js) lists slides whose numbers are missing or can't be trusted.
+  const skip = new Set(s.checks?.hide || []);
+  const add = (slide) => slide && !skip.has(slide.id) && list.push(slide);
 
   // 1 ─ Hello ───────────────────────────────────────────────────────────────
   add({
@@ -675,6 +677,8 @@ export function buildSlides(s, opts = {}) {
       : score >= 15 ? 'Polite, but not weird about it. The sweet spot.'
       : 'Direct. To the point. Claude respects a person who gets on with it.';
     const angle = -90 + (score / 100) * 180;
+    // Only the counts you actually have: a row of zeros says nothing.
+    const tiles = [[p.thanks, 'thank-yous'], [p.sorry, 'apologies to an AI'], [p.compliments, 'compliments for Claude']].filter(([v]) => v > 0);
     add({
       id: 'manners', duration: 9500, transition: 'blinds',
       theme: theme(C.blush, C.ink, C.pink, C.coral, { amb: C.pink }),
@@ -690,11 +694,7 @@ export function buildSlides(s, opts = {}) {
             </svg>
             <div class="gauge-label">${level}</div>
           </div>
-          <div class="manners-grid">
-            <div class="pop" style="--d:1800"><b>${fmt(p.thanks)}</b><span>thank-yous</span></div>
-            <div class="pop" style="--d:1950"><b>${fmt(p.sorry)}</b><span>apologies to an AI</span></div>
-            <div class="pop" style="--d:2100"><b>${fmt(p.compliments)}</b><span>compliments for Claude</span></div>
-          </div>
+          ${tiles.length ? `<div class="manners-grid" style="--cols:${tiles.length}">${tiles.map(([v, label], i) => `<div class="pop" style="--d:${1800 + i * 150}"><b>${fmt(v)}</b><span>${label}</span></div>`).join('')}</div>` : ''}
           <p class="lead rv" style="--d:2600">${esc(quip)}</p>
         </div>`,
       enter: (el) => {
